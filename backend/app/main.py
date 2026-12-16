@@ -1,0 +1,67 @@
+"""FastAPI application entrypoint for ContinuityPlus API."""
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.config import get_settings
+from app.routes import briefs, chat, patients, visits
+from app.services.groq_service import GroqServiceError
+from app.services.hindsight_service import HindsightServiceError
+
+settings = get_settings()
+
+app = FastAPI(
+    title="ContinuityPlus API",
+    version=settings.APP_VERSION,
+    description=(
+        "Clinical documentation continuity assistant for synthetic patients. "
+        "Not a diagnostic or treatment recommendation system."
+    ),
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(HindsightServiceError)
+async def hindsight_exception_handler(
+    _request: Request, exc: HindsightServiceError
+) -> JSONResponse:
+    """Return structured error responses for Hindsight service failures."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message, "service": "hindsight"},
+    )
+
+
+@app.exception_handler(GroqServiceError)
+async def groq_exception_handler(
+    _request: Request, exc: GroqServiceError
+) -> JSONResponse:
+    """Return structured error responses for Groq service failures."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message, "service": "groq"},
+    )
+
+
+@app.get("/health", tags=["Health"])
+async def health_check() -> dict[str, str]:
+    """Basic health check endpoint."""
+    return {
+        "status": "ok",
+        "service": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+    }
+
+
+app.include_router(patients.router)
+app.include_router(visits.router)
+app.include_router(briefs.router)
+app.include_router(chat.router)
