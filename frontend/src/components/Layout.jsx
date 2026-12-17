@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  ChevronDown,
   ClipboardList,
   ClipboardPlus,
+  Database,
   FileText,
   LayoutDashboard,
   Menu,
   MessageSquareText,
+  Moon,
+  Monitor,
   RefreshCw,
+  ScrollText,
+  Settings,
+  Sun,
+  Trash2,
   Users,
   X,
 } from 'lucide-react'
 import { checkHealth, extractApiError } from '../services/api'
+import { loadDemoData, resetDemoData } from '../services/demoService'
+import { useActivityLog } from '../contexts/ActivityLogContext'
+import { useTheme } from '../contexts/ThemeContext'
+import Breadcrumbs from './Breadcrumbs'
 import SafetyNotice from './SafetyNotice'
 
 const NAV_ITEMS = [
@@ -22,11 +34,22 @@ const NAV_ITEMS = [
   { to: '/briefs', label: 'Pre-Visit Brief', icon: FileText },
   { to: '/chat', label: 'Ask the Chart', icon: MessageSquareText },
   { to: '/follow-ups', label: 'Follow-ups', icon: ClipboardList },
+  { to: '/activity-log', label: 'Activity Log', icon: ScrollText },
 ]
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 1024)
   const [health, setHealth] = useState({ status: 'checking', detail: '' })
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [resetting, setResetting] = useState(false)
+  const [demoLoading, setDemoLoading] = useState(false)
+  const [demoBanner, setDemoBanner] = useState('')
+
+  const navigate = useNavigate()
+  const { theme, setTheme } = useTheme()
+  const { addLog } = useActivityLog()
+  const [showShortcuts, setShowShortcuts] = useState(false)
 
   const fetchHealth = useCallback(async () => {
     try {
@@ -50,16 +73,77 @@ export default function Layout() {
     fetchHealth()
   }, [fetchHealth])
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const tag = document.activeElement?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+
+      const shortcuts = {
+        '/': () => { e.preventDefault(); navigate('/chat') },
+        'n': () => navigate('/visits/new'),
+        'b': () => navigate('/briefs'),
+        'c': () => navigate('/chat'),
+        'f': () => navigate('/follow-ups'),
+        '?': () => setShowShortcuts((prev) => !prev),
+      }
+      shortcuts[e.key]?.()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [navigate])
+
+  const handleLoadDemo = async () => {
+    setDemoLoading(true)
+    setDemoBanner('')
+    try {
+      const res = await loadDemoData()
+      setDemoBanner(res.message)
+      addLog('Demo data loaded (6 patients, 13 visits)', 'demo_loaded', {
+        action: 'Load Demo Data',
+        patients: 'P001 (Ramesh Kumar), P002 (Priya Sharma), P003 (Anand Reddy), P004 (Meena Iyer), P005 (Suresh Nair), P006 (Kavitha Joshi)',
+        visits: '13 clinical visits across all patients',
+        result: res.message,
+      })
+    } catch {
+      setDemoBanner('Failed to load demo data.')
+    } finally {
+      setDemoLoading(false)
+    }
+  }
+
+  const handleResetDemo = async () => {
+    setResetting(true)
+    try {
+      await resetDemoData()
+      addLog('Demo data reset', 'demo_reset', {
+        action: 'Reset Demo Data',
+        result: 'All in-memory patient and visit data cleared',
+      })
+      setConfirmReset(false)
+      setDemoBanner('Demo data cleared.')
+    } catch {
+      // silent
+    } finally {
+      setResetting(false)
+    }
+  }
+
   const navLinkClass = ({ isActive }) =>
     `flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition ${
       isActive
-        ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200/80'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30'
+        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200'
     }`
 
+  const themeButtons = [
+    { value: 'light', icon: Sun, label: 'Light' },
+    { value: 'dark', icon: Moon, label: 'Dark' },
+    { value: 'system', icon: Monitor, label: 'System' },
+  ]
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Backdrop for mobile when sidebar is open */}
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-gray-950 dark:text-slate-100">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-[1px] lg:hidden"
@@ -67,22 +151,22 @@ export default function Layout() {
         />
       )}
 
-      {/* Sidebar — always fixed, never scrolls with the page */}
+      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-200 bg-white transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-white/10 dark:bg-gray-900 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5 dark:border-white/10">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white shadow-xs">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white shadow-xs dark:bg-teal-600">
               <Activity className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-base font-bold tracking-tight text-slate-900">
+              <p className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
                 ContinuityPlus
               </p>
-              <p className="text-[11px] font-medium text-slate-500">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-500">
                 Every visit remembers.
               </p>
             </div>
@@ -90,7 +174,7 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
+            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/5"
             aria-label="Close navigation"
           >
             <X className="h-5 w-5" />
@@ -114,77 +198,211 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="shrink-0 border-t border-slate-200 p-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-600">
-                Backend Status
-              </span>
-              <button
-                type="button"
-                onClick={verifyBackend}
-                className="rounded p-1 text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800"
-                title="Recheck backend health"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${health.status === 'checking' ? 'animate-spin' : ''}`}
-                />
-              </button>
+        {/* Settings Panel */}
+        <div className="shrink-0 border-t border-slate-200 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(!settingsOpen)}
+            className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-white/5"
+          >
+            <span className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              Settings
+            </span>
+            <ChevronDown className={`h-4 w-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {settingsOpen && (
+            <div className="space-y-4 border-t border-slate-100 px-5 py-4 dark:border-white/10">
+              {/* Theme Toggle */}
+              <div>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Theme
+                </p>
+                <div className="flex gap-1">
+                  {themeButtons.map(({ value, icon: Icon, label }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setTheme(value)}
+                      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition ${
+                        theme === value
+                          ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Backend Status */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                    Backend Status
+                  </span>
+                  <button
+                    type="button"
+                    onClick={verifyBackend}
+                    className="rounded p-1 text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                    title="Recheck backend health"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${health.status === 'checking' ? 'animate-spin' : ''}`}
+                    />
+                  </button>
+                </div>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      health.status === 'connected'
+                        ? 'bg-emerald-500'
+                        : health.status === 'checking'
+                          ? 'bg-amber-400'
+                          : 'bg-rose-500'
+                    }`}
+                  />
+                  <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                    {health.status === 'connected'
+                      ? `Connected ${health.detail}`
+                      : health.status === 'checking'
+                        ? 'Checking...'
+                        : 'Unavailable'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Demo Data Controls */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Demo Data
+                </p>
+
+                {demoBanner && (
+                  <p className="rounded-md bg-teal-50 px-3 py-1.5 text-[11px] font-medium text-teal-800 dark:bg-teal-500/10 dark:text-teal-300">
+                    {demoBanner}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleLoadDemo}
+                  disabled={demoLoading}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-100 disabled:opacity-50 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
+                >
+                  <Database className="h-3.5 w-3.5" />
+                  {demoLoading ? 'Loading...' : 'Load Demo Data'}
+                </button>
+
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Reset Demo Data
+                  </button>
+                ) : (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+                    <p className="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                      Are you sure? This clears all session data.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleResetDemo}
+                        disabled={resetting}
+                        className="flex-1 rounded-md bg-rose-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                      >
+                        {resetting ? 'Resetting...' : 'Yes, Reset'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-500">
+                Clinical documentation assistant for synthetic patients only. Not for diagnosis or treatment.
+              </p>
             </div>
-            <div className="mt-1.5 flex items-center gap-2">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  health.status === 'connected'
-                    ? 'bg-emerald-500'
-                    : health.status === 'checking'
-                      ? 'bg-amber-400'
-                      : 'bg-rose-500'
-                }`}
-              />
-              <span className="text-xs font-medium text-slate-800">
-                {health.status === 'connected'
-                  ? `Connected ${health.detail}`
-                  : health.status === 'checking'
-                    ? 'Checking /health...'
-                    : 'Unavailable'}
-              </span>
-            </div>
-          </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
-            Clinical documentation assistant for synthetic patients only. Not for diagnosis or treatment.
-          </p>
+          )}
         </div>
       </aside>
 
-      {/* Main Content — shifts right when sidebar is open on desktop */}
+      {/* Main Content */}
       <div
-        className={`flex min-h-screen flex-col transition-[margin] duration-200 ${
+        className={`flex min-h-screen flex-col transition-[margin] duration-200 print:!ml-0 ${
           sidebarOpen ? 'lg:ml-68' : 'ml-0'
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8 dark:border-white/10 dark:bg-gray-900/95">
           <div className="flex items-center gap-3">
             {!sidebarOpen && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
+                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5"
                 aria-label="Open navigation"
               >
                 <Menu className="h-5 w-5" />
               </button>
             )}
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Patient Continuity Agent
             </p>
           </div>
           <SafetyNotice compact />
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 print:!mx-0 print:!max-w-full print:!px-0">
+          <Breadcrumbs />
           <Outlet />
         </main>
       </div>
+
+      {/* Keyboard Shortcuts Cheat Sheet */}
+      {showShortcuts && (
+        <div className="fixed bottom-4 right-4 z-50 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-gray-900">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Keyboard Shortcuts</span>
+            <button
+              type="button"
+              onClick={() => setShowShortcuts(false)}
+              className="rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="space-y-1.5 text-[11px]">
+            {[
+              ['/', 'Ask the Chart'],
+              ['N', 'New Visit'],
+              ['B', 'Pre-Visit Brief'],
+              ['C', 'Ask the Chart'],
+              ['F', 'Follow-ups'],
+              ['?', 'Toggle this panel'],
+            ].map(([key, desc]) => (
+              <div key={key} className="flex items-center justify-between">
+                <span className="text-slate-500 dark:text-slate-400">{desc}</span>
+                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                  {key}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

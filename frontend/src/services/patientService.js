@@ -14,3 +14,8 @@ export async function createPatient(payload) {
   const response = await api.post('/patients', payload)
   return response.data
 }
+
+export async function updatePatient(patientId, payload) {
+  const response = await api.patch(`/patients/${encodeURIComponent(patientId)}`, payload)
+  return response.data
+}

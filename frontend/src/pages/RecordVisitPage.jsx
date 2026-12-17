@@ -4,6 +4,7 @@ import { CheckCircle2, ClipboardPlus } from 'lucide-react'
 import { extractApiError } from '../services/api'
 import { getPatients } from '../services/patientService'
 import { createVisit } from '../services/visitService'
+import { useActivityLog } from '../contexts/ActivityLogContext'
 import BackendErrorBanner from '../components/BackendErrorBanner'
 import PatientSelector from '../components/PatientSelector'
 import SafetyNotice from '../components/SafetyNotice'
@@ -43,6 +44,7 @@ export default function RecordVisitPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [savedResponse, setSavedResponse] = useState(null)
+  const { addLog } = useActivityLog()
 
   const fetchPatients = useCallback(async () => {
     try {
@@ -101,6 +103,15 @@ export default function RecordVisitPage() {
 
       const res = await createVisit(payload)
       setSavedResponse(res)
+      const patientName = patients.find((p) => p.patient_id === patientId.trim())?.full_name
+      addLog(`Visit recorded for ${patientId.trim()}${patientName ? ` (${patientName})` : ''} — ${chiefComplaint.trim()}`, 'visit_recorded', {
+        action: 'Record Visit',
+        patient: `${patientId.trim()}${patientName ? ` (${patientName})` : ''}`,
+        complaint: chiefComplaint.trim(),
+        type: visitType,
+        plan: documentedPlan.trim() || 'None documented',
+        pending: missingInformation.trim() || 'None',
+      })
 
       setChiefComplaint('')
       setSubjectiveNotes('')
@@ -118,11 +129,13 @@ export default function RecordVisitPage() {
     }
   }
 
+  const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-white/10 dark:bg-white/5 dark:text-white'
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Record Clinical Visit</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Record Clinical Visit</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Document synthetic visit observations and retain them in Hindsight patient memory.
         </p>
       </div>
@@ -133,7 +146,7 @@ export default function RecordVisitPage() {
         retrying={loadingPatients}
       />
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-gray-900">
         <PatientSelector
           patients={patients}
           value={patientId}
@@ -146,39 +159,39 @@ export default function RecordVisitPage() {
           label="Patient Selection *"
         />
         {patientId && (
-          <p className="mt-2.5 text-xs text-slate-600">
+          <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-400">
             Recording visit for synthetic patient:{' '}
-            <strong className="font-semibold text-teal-800">{patientId}</strong>
+            <strong className="font-semibold text-teal-800 dark:text-teal-400">{patientId}</strong>
           </p>
         )}
       </div>
 
       {submitError && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
           {submitError}
         </div>
       )}
 
       {savedResponse && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
             <div className="flex-1">
               <p className="font-semibold">{savedResponse.message}</p>
-              <p className="mt-0.5 text-xs text-emerald-800">
-                Visit ID: {savedResponse.visit?.visit_id} • Hindsight retained:{' '}
+              <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
+                Visit ID: {savedResponse.visit?.visit_id} &bull; Hindsight retained:{' '}
                 {savedResponse.hindsight_retained ? 'Yes' : 'No'}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   to={`/patients/${encodeURIComponent(savedResponse.visit?.patient_id || patientId)}`}
-                  className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                  className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-600 dark:bg-gray-900 dark:text-emerald-300 dark:hover:bg-white/10"
                 >
                   View Patient Timeline
                 </Link>
                 <Link
                   to={`/briefs?patientId=${encodeURIComponent(savedResponse.visit?.patient_id || patientId)}`}
-                  className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                  className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                 >
                   Generate Pre-Visit Brief
                 </Link>
@@ -190,30 +203,16 @@ export default function RecordVisitPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs"
+        className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-2xs dark:border-white/10 dark:bg-gray-900"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Visit Date
-            </label>
-            <input
-              type="date"
-              value={visitDate}
-              onChange={(e) => setVisitDate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Visit Date</label>
+            <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} className={inputClass} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Visit Type
-            </label>
-            <select
-              value={visitType}
-              onChange={(e) => setVisitType(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            >
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Visit Type</label>
+            <select value={visitType} onChange={(e) => setVisitType(e.target.value)} className={`${inputClass} bg-white dark:bg-white/5`}>
               <option value="follow-up">Follow-up</option>
               <option value="intake">Intake</option>
               <option value="urgent">Urgent</option>
@@ -224,132 +223,56 @@ export default function RecordVisitPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            Symptoms / Chief Complaint *
-          </label>
-          <input
-            type="text"
-            required
-            value={chiefComplaint}
-            onChange={(e) => setChiefComplaint(e.target.value)}
-            placeholder="e.g. Elevated blood sugar / Continued stomach discomfort"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-          />
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Symptoms / Chief Complaint *</label>
+          <input type="text" required value={chiefComplaint} onChange={(e) => setChiefComplaint(e.target.value)} placeholder="e.g. Elevated blood sugar / Continued stomach discomfort" className={inputClass} />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            Patient-Reported History & Medication Experiences (Subjective Notes)
-          </label>
-          <textarea
-            rows={3}
-            value={subjectiveNotes}
-            onChange={(e) => setSubjectiveNotes(e.target.value)}
-            placeholder="e.g. Previously prescribed metformin. Reports stomach discomfort after taking it."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-          />
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Patient-Reported History & Medication Experiences (Subjective Notes)</label>
+          <textarea rows={3} value={subjectiveNotes} onChange={(e) => setSubjectiveNotes(e.target.value)} placeholder="e.g. Previously prescribed metformin. Reports stomach discomfort after taking it." className={inputClass} />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            Family Concerns (if documented)
-          </label>
-          <input
-            type="text"
-            value={familyConcerns}
-            onChange={(e) => setFamilyConcerns(e.target.value)}
-            placeholder="e.g. Daughter Priya expressed concerns about dietary habits"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-          />
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Family Concerns (if documented)</label>
+          <input type="text" value={familyConcerns} onChange={(e) => setFamilyConcerns(e.target.value)} placeholder="e.g. Daughter Priya expressed concerns about dietary habits" className={inputClass} />
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            Clinical Observations / Vitals (Objective Notes)
-          </label>
-          <textarea
-            rows={2}
-            value={objectiveNotes}
-            onChange={(e) => setObjectiveNotes(e.target.value)}
-            placeholder="Documented observations or vitals..."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-          />
+          <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Clinical Observations / Vitals (Objective Notes)</label>
+          <textarea rows={2} value={objectiveNotes} onChange={(e) => setObjectiveNotes(e.target.value)} placeholder="Documented observations or vitals..." className={inputClass} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Medications Reviewed (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={medicationsReviewed}
-              onChange={(e) => setMedicationsReviewed(e.target.value)}
-              placeholder="e.g. metformin"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Medications Reviewed (comma-separated)</label>
+            <input type="text" value={medicationsReviewed} onChange={(e) => setMedicationsReviewed(e.target.value)} placeholder="e.g. metformin" className={inputClass} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Allergies Reviewed (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={allergiesReviewed}
-              onChange={(e) => setAllergiesReviewed(e.target.value)}
-              placeholder="e.g. none documented"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Allergies Reviewed (comma-separated)</label>
+            <input type="text" value={allergiesReviewed} onChange={(e) => setAllergiesReviewed(e.target.value)} placeholder="e.g. none documented" className={inputClass} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Labs or Tests (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={labsOrTests}
-              onChange={(e) => setLabsOrTests(e.target.value)}
-              placeholder="e.g. HbA1c ordered"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Labs or Tests (comma-separated)</label>
+            <input type="text" value={labsOrTests} onChange={(e) => setLabsOrTests(e.target.value)} placeholder="e.g. HbA1c ordered" className={inputClass} />
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Follow-up & Clinician-Documented Plan
-            </label>
-            <textarea
-              rows={2}
-              value={documentedPlan}
-              onChange={(e) => setDocumentedPlan(e.target.value)}
-              placeholder="e.g. Dietary changes were discussed."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Follow-up & Clinician-Documented Plan</label>
+            <textarea rows={2} value={documentedPlan} onChange={(e) => setDocumentedPlan(e.target.value)} placeholder="e.g. Dietary changes were discussed." className={inputClass} />
           </div>
-
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Pending / Missing Information (comma-separated)
-            </label>
-            <textarea
-              rows={2}
-              value={missingInformation}
-              onChange={(e) => setMissingInformation(e.target.value)}
-              placeholder="e.g. HbA1c recheck remains pending"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            />
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Pending / Missing Information (comma-separated)</label>
+            <textarea rows={2} value={missingInformation} onChange={(e) => setMissingInformation(e.target.value)} placeholder="e.g. HbA1c recheck remains pending" className={inputClass} />
           </div>
         </div>
 
-        <div className="flex items-center justify-end border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-end border-t border-slate-100 pt-4 dark:border-white/10">
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             <ClipboardPlus className="h-4 w-4" />
             {submitting ? 'Retaining Visit in Hindsight...' : 'Save Visit & Retain Memory'}

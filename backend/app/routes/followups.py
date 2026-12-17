@@ -4,6 +4,7 @@ from hashlib import md5
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.routes.patients import _PATIENTS_STORE
 from app.routes.visits import _VISITS_STORE
 from app.schemas.followup import (
     FollowUpItem,
@@ -29,10 +30,13 @@ def _collect_follow_ups() -> list[FollowUpItem]:
         for visit in visits:
             for desc in visit.missing_information:
                 item_id = _make_item_id(patient_id, visit.visit_id, desc)
+                patient_record = _PATIENTS_STORE.get(patient_id)
+                patient_name = patient_record.full_name if patient_record else None
                 items.append(
                     FollowUpItem(
                         item_id=item_id,
                         patient_id=patient_id,
+                        patient_name=patient_name,
                         visit_id=visit.visit_id,
                         visit_date=visit.visit_date,
                         description=desc,

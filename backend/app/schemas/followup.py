@@ -8,6 +8,7 @@ class FollowUpItem(BaseModel):
 
     item_id: str
     patient_id: str
+    patient_name: str | None = None
     visit_id: str
     visit_date: str | None = None
     description: str

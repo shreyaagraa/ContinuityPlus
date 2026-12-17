@@ -11,6 +11,16 @@ const api = axios.create({
   },
 })
 
+api.interceptors.response.use(undefined, async (error) => {
+  const config = error.config
+  if (error.code === 'ERR_NETWORK' && !config._retried) {
+    config._retried = true
+    await new Promise((r) => setTimeout(r, 1500))
+    return api(config)
+  }
+  return Promise.reject(error)
+})
+
 /**
  * Normalize Axios errors into clear, user-friendly messages without hiding backend failures.
  */

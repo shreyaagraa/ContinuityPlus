@@ -1,9 +1,184 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: #f8fafc;
     color: #0f2942;
+  }
+  .dark body,
+  body:where(.dark *) {
+    background-color: #030712;
+    color: #e2e8f0;
+  }
+}
+
+@media print {
+  @page {
+    margin: 0.5in 0.65in;
+    size: A4;
+  }
+
+  body {
+    background: white !important;
+    color: #1a1a1a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 10pt !important;
+    line-height: 1.5 !important;
+    -webkit-print-color-adjust: economy !important;
+    print-color-adjust: economy !important;
+  }
+
+  /* Hide everything that's not the brief */
+  aside, header, nav, form, button, .print\:hidden {
+    display: none !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .print\:block { display: block !important; }
+
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Hide all SVG icons — they waste ink */
+  #printable-brief svg { display: none !important; }
+
+  /* Reduce spacing */
+  #printable-brief.space-y-5 > * + * { margin-top: 8pt !important; }
+
+  /* ── Print header ── */
+  #printable-brief > div.hidden {
+    display: block !important;
+    margin-bottom: 4pt !important;
+  }
+  #printable-brief > div.hidden p:first-child {
+    font-size: 7pt !important;
+    color: #888 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1.5pt !important;
+  }
+  #printable-brief > div.hidden h1 {
+    font-size: 16pt !important;
+    font-weight: 700 !important;
+    color: #000 !important;
+    margin: 0 !important;
+  }
+  #printable-brief > div.hidden p:last-of-type {
+    font-size: 8pt !important;
+    color: #666 !important;
+  }
+  #printable-brief > div.hidden hr {
+    border-color: #ccc !important;
+    margin-top: 6pt !important;
+  }
+
+  /* ── Summary card ── */
+  #printable-brief > div:nth-child(2) {
+    border: 1pt solid #ccc !important;
+    border-radius: 3pt !important;
+    padding: 10pt 12pt !important;
+    background: white !important;
+    page-break-inside: avoid;
+  }
+  #printable-brief > div:nth-child(2) span {
+    background: transparent !important;
+    color: #333 !important;
+    font-weight: 700 !important;
+    border: 1pt solid #999 !important;
+    border-radius: 2pt !important;
+    padding: 1pt 4pt !important;
+    font-size: 7pt !important;
+  }
+  #printable-brief > div:nth-child(2) h2 {
+    color: #000 !important;
+    font-size: 11pt !important;
+  }
+  #printable-brief > div:nth-child(2) h3 {
+    color: #888 !important;
+    font-size: 7pt !important;
+    letter-spacing: 0.5pt !important;
+  }
+  #printable-brief > div:nth-child(2) > div > p {
+    color: #1a1a1a !important;
+    font-size: 10pt !important;
+  }
+  #printable-brief > div:nth-child(2) .flex.flex-wrap.items-center.gap-3 {
+    color: #666 !important;
+    font-size: 8pt !important;
+  }
+  #printable-brief > div:nth-child(2) .flex.flex-wrap.items-center.gap-3 span {
+    border: none !important;
+    font-weight: 500 !important;
+    padding: 0 !important;
+  }
+  /* Divider inside summary card */
+  #printable-brief > div:nth-child(2) > div:first-child {
+    border-bottom: 1pt solid #ddd !important;
+    padding-bottom: 6pt !important;
+  }
+
+  /* ── Two columns ── */
+  #printable-brief .grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10pt !important;
+    page-break-inside: avoid;
+  }
+
+  /* Both columns — shared styles */
+  #printable-brief .grid > div {
+    border: 1pt solid #ccc !important;
+    border-radius: 3pt !important;
+    padding: 10pt 12pt !important;
+    background: white !important;
+  }
+  #printable-brief .grid > div h3 {
+    color: #000 !important;
+    font-size: 9pt !important;
+    font-weight: 700 !important;
+  }
+  #printable-brief .grid > div .flex.items-center.gap-2 {
+    border-bottom: 1pt solid #ddd !important;
+    padding-bottom: 5pt !important;
+  }
+
+  /* List items */
+  #printable-brief .grid li {
+    background: transparent !important;
+    padding: 2pt 0 !important;
+    margin-bottom: 1pt !important;
+    font-size: 9pt !important;
+    color: #1a1a1a !important;
+    border-radius: 0 !important;
+  }
+
+  /* Bullet dots — small black circles */
+  #printable-brief .grid li span.rounded-full {
+    background-color: #333 !important;
+  }
+
+  /* ── Disclaimer ── */
+  #printable-brief > div:last-child {
+    border-top: 1pt solid #ccc !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    border-radius: 0 !important;
+    padding: 6pt 0 !important;
+    margin-top: 6pt !important;
+    background: transparent !important;
+    font-size: 7pt !important;
+    color: #888 !important;
   }
 }

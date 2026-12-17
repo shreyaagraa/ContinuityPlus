@@ -9,6 +9,7 @@ from app.schemas.patient import (
     PatientListResponse,
     PatientRecord,
     PatientResponse,
+    PatientUpdate,
 )
 from app.services.hindsight_service import HindsightService
 
@@ -49,6 +50,7 @@ async def create_patient(payload: PatientCreate) -> PatientResponse:
         allergies=payload.allergies,
         medications=payload.medications,
         conditions=payload.conditions,
+        phone=payload.phone,
         notes=payload.notes,
         created_at=datetime.now(timezone.utc),
     )
@@ -85,3 +87,37 @@ async def get_patient(patient_id: str) -> PatientRecord:
             detail=f"Synthetic patient '{patient_id}' not found in current session.",
         )
     return patient
+
+
+@router.patch("/{patient_id}", response_model=PatientResponse)
+async def update_patient(patient_id: str, payload: PatientUpdate) -> PatientResponse:
+    """Update editable fields of a synthetic patient profile."""
+    patient = _PATIENTS_STORE.get(patient_id)
+    if patient is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Synthetic patient '{patient_id}' not found in current session.",
+        )
+
+    updates = payload.model_dump(exclude_none=True)
+    if not updates:
+        return PatientResponse(
+            patient=patient,
+            hindsight_retained=False,
+            message="No fields to update.",
+        )
+
+    updated = patient.model_copy(update=updates)
+    _PATIENTS_STORE[patient_id] = updated
+
+    async with HindsightService() as hindsight:
+        retain_result = await hindsight.retain_patient_record(
+            patient_id=patient_id,
+            content=_format_patient_memory(updated),
+        )
+
+    return PatientResponse(
+        patient=updated,
+        hindsight_retained=bool(retain_result.success),
+        message=f"Patient '{patient_id}' profile updated.",
+    )

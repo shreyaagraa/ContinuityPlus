@@ -24,6 +24,7 @@ class PatientCreate(BaseModel):
     allergies: list[str] = Field(default_factory=list, description="Documented allergies")
     medications: list[str] = Field(default_factory=list, description="Documented medications")
     conditions: list[str] = Field(default_factory=list, description="Documented conditions")
+    phone: str | None = Field(default=None, description="Synthetic contact phone number")
     notes: str | None = Field(default=None, description="Additional baseline documentation")
     is_synthetic: bool = Field(
         default=True,
@@ -43,6 +44,18 @@ class PatientCreate(BaseModel):
         return v
 
 
+class PatientUpdate(BaseModel):
+    """Request schema for updating a synthetic patient (all fields optional)."""
+
+    date_of_birth: str | None = None
+    sex: str | None = None
+    allergies: list[str] | None = None
+    medications: list[str] | None = None
+    conditions: list[str] | None = None
+    phone: str | None = None
+    notes: str | None = None
+
+
 class PatientRecord(BaseModel):
     """Stored synthetic patient record."""
 
@@ -53,6 +66,7 @@ class PatientRecord(BaseModel):
     allergies: list[str] = Field(default_factory=list)
     medications: list[str] = Field(default_factory=list)
     conditions: list[str] = Field(default_factory=list)
+    phone: str | None = None
     notes: str | None = None
     created_at: datetime
 
