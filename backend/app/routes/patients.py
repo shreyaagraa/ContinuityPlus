@@ -28,6 +28,7 @@ def _format_patient_memory(patient: PatientRecord) -> str:
     notes = patient.notes or "None documented"
 
     return (
+        "Record Type: Baseline patient profile (reference information, not a clinical visit)\n"
         f"Synthetic Patient ID: {patient.patient_id}\n"
         f"Full Name: {patient.full_name}\n"
         f"Date of Birth: {dob}\n"
@@ -66,7 +67,7 @@ async def create_patient(payload: PatientCreate) -> PatientResponse:
     return PatientResponse(
         patient=record,
         hindsight_retained=bool(retain_result.success),
-        message=f"Synthetic patient '{record.patient_id}' recorded and retained in Hindsight.",
+        message=f"Synthetic patient {record.patient_id} registered.",
     )
 
 

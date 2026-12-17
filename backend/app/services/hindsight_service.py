@@ -78,13 +78,17 @@ class HindsightService:
             merged_metadata.update(metadata)
 
         try:
+            # "unset" keeps the profile timeless: dated profiles were read by the LLM as a visit on the save date.
+            # "replace" overwrites the previous copy so re-saving (edits, demo reloads) never duplicates memories.
             return await client.aretain(
                 bank_id=self._settings.HINDSIGHT_BANK_ID,
                 content=content,
-                context=f"Synthetic patient {patient_id} baseline profile",
+                timestamp="unset",
+                context=f"Synthetic patient {patient_id} baseline profile (reference record, not a clinical visit)",
                 document_id=document_id or f"patient:{patient_id}:profile",
                 metadata=merged_metadata,
                 tags=tags,
+                update_mode="replace",
             )
         except HindsightServiceError:
             raise
@@ -121,6 +125,7 @@ class HindsightService:
                 timestamp=timestamp,
                 metadata=merged_metadata,
                 tags=tags,
+                update_mode="replace",
             )
         except HindsightServiceError:
             raise

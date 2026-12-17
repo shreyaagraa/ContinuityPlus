@@ -2,9 +2,9 @@
 
 **Every visit remembers.**
 
-ContinuityPlus is an AI-powered clinical documentation continuity prototype built for **HackWithHyderabad 4.0**. It helps healthcare providers—nurses and physicians—review previously documented synthetic patient history, capture structured visit notes, generate pre-visit continuity briefs, and query patient-specific records before follow-up consultations.
+ContinuityPlus is an AI-powered clinical documentation continuity prototype built for **HackWithHyderabad 4.0**. It helps nurses and physicians review a patient's documented history before a follow-up visit. It can generate a 30-second pre-visit brief, answer questions about the chart, track pending follow-ups, and show exactly what changed between two visits.
 
-> **Prototype & Safety Notice:** ContinuityPlus operates exclusively on **synthetic patient data** for documentation and demonstration purposes. It is **not** a diagnostic or treatment recommendation system and must not be used for real-world clinical decision-making.
+> **Prototype & Safety Notice:** ContinuityPlus works only with **synthetic patient data** for documentation and demonstration purposes. It is **not** a diagnostic or treatment recommendation system and must not be used for real-world clinical decision-making.
 
 ---
 
@@ -13,6 +13,7 @@ ContinuityPlus is an AI-powered clinical documentation continuity prototype buil
 - [Problem Statement](#problem-statement)
 - [Our Solution](#our-solution)
 - [Key Features](#key-features)
+- [Two-Minute Demo](#two-minute-demo)
 - [Application Workflow](#application-workflow)
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
@@ -20,11 +21,12 @@ ContinuityPlus is an AI-powered clinical documentation continuity prototype buil
 - [Installation and Local Setup](#installation-and-local-setup)
 - [Environment Variables](#environment-variables)
 - [API Documentation](#api-documentation)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
 - [Screenshots](#screenshots)
 - [Security and Privacy](#security-and-privacy)
 - [Current Limitations](#current-limitations)
 - [Future Enhancements](#future-enhancements)
-- [Demo and Deployment](#demo-and-deployment)
+- [Deployment](#deployment)
 - [Contributing](#contributing)
 - [Disclaimer](#disclaimer)
 - [License](#license)
@@ -35,69 +37,102 @@ ContinuityPlus is an AI-powered clinical documentation continuity prototype buil
 
 Across recurring outpatient and follow-up consultations, patient information frequently becomes fragmented:
 
-- **Scattered Visit Context:** Important details—such as prior medication side effects, family or caregiver concerns, and pending laboratory orders—are buried across separate visit notes.
+- **Scattered Visit Context:** Important details are buried across separate visit notes. These include prior medication side effects, family or caregiver concerns, and pending laboratory orders.
 - **Time-Constrained Reviews:** Clinicians and nurses often have only seconds before a consultation to reconstruct what happened at previous visits.
-- **Missed Follow-Ups and Silent Gaps:** When pending tests (for example, an ordered HbA1c recheck) or undocumented items are not surfaced clearly, follow-up continuity suffers and clinicians cannot easily distinguish what was never recorded from what was negative or normal.
+- **Missed Follow-Ups and Silent Gaps:** Pending tests (for example, an ordered HbA1c recheck) and undocumented items are often not surfaced clearly. Follow-up continuity then suffers, and clinicians cannot easily tell what was never recorded from what was negative or normal.
 
 ---
 
 ## Our Solution
 
-ContinuityPlus addresses documentation fragmentation by pairing **patient-isolated long-term memory** with **constrained clinical documentation synthesis**:
+ContinuityPlus pairs **patient-isolated long-term memory** with **constrained documentation synthesis**:
 
-1. **Structured Capture:** Registers synthetic patient profiles and clinical visit notes via FastAPI endpoints (`POST /patients`, `POST /visits`).
-2. **Per-Patient Memory Retention:** Retains formatted clinical records in **Hindsight Cloud** (`aretain`) tagged strictly with `patient:{patient_id}` and `patient_id` metadata.
-3. **Pre-Visit Continuity Briefs:** Recalls patient-scoped memories (`arecall` with `tags_match="all_strict"`) and uses **Groq** (`AsyncGroq`) to generate a structured briefing that explicitly separates **Documented Facts** from **Missing Information & Pending Follow-ups**.
-4. **Chart Q&A (`Ask the Chart`):** Allows clinicians to ask natural-language questions against a single patient's recalled memories, returning grounded answers with source memory counts and explicit `"Not documented"` responses when records are absent.
+1. **Structured Capture:** Synthetic patient profiles and visit notes are recorded through the UI. They are stored for the session and saved to long-term memory.
+2. **Per-Patient Memory:** Every record is saved to **Hindsight Cloud**, tagged `patient:{patient_id}`. It is recalled with `tags_match="all_strict"`, so one patient's history can never leak into another's.
+3. **Pre-Visit Briefs:** **Groq** turns the recalled memories into a brief that keeps **Documented Facts** separate from **Missing Information & Pending Follow-ups**.
+4. **Ask the Chart:** Natural-language questions are answered only from that patient's documented history. Anything not recorded is reported as "Not documented".
+5. **Follow-up Tracking:** Every pending or missing item from a visit becomes a trackable follow-up. Statuses are reflected across the Dashboard and patient profiles.
+6. **Visit Comparison:** A side-by-side diff of any two visits shows what changed in medications, labs, measurements, pending items and notes. It describes changes and never makes clinical judgements.
 
 ---
 
 ## Key Features
 
-### Implemented Features
+### Clinical workflow
 
-- **Dashboard (`/`)**: Displays session counts for registered synthetic patients, recent visits, and flagged pending follow-up items, along with recent patient activity and quick workflow links.
-- **Patient Directory (`/patients`)**: Lists session-registered patients (`GET /patients`), supports client-side search by ID, name, medication, condition, or allergy, and provides a synthetic patient registration form (`POST /patients`).
-- **Patient Profile (`/patients/:patientId`)**: Retrieves baseline patient details (`GET /patients/{patient_id}`) and displays recorded visits (`GET /visits/{patient_id}`) in a chronological timeline with quick actions for Record Visit, Generate Brief, and Ask the Chart.
-- **Record Visit (`/visits/new`)**: Captures visit date, visit type, chief complaint, subjective history/medication experiences, family concerns, clinical observations, medications/allergies reviewed, labs/tests, documented plan, and explicitly pending/missing items (`POST /visits`), retaining each note in Hindsight Cloud.
-- **Pre-Visit Brief (`/briefs`)**: Generates a structured continuity brief (`POST /briefs`) displaying a summary, documented facts, missing/pending information, Hindsight memory `sources_count`, generation timestamp, and non-diagnostic disclaimer.
-- **Ask the Chart (`/chat`)**: Patient-scoped Q&A interface (`POST /chat`) with quick-prompt chips, session conversation history isolated per `patient_id`, memory `sources_count`, and explicit `"Not documented"` handling when no matching records exist.
-- **Backend Health Monitoring**: Sidebar indicator polling `GET /health` with manual retry and clear error banners when the backend is unreachable.
+| Page | Route | What it does |
+| :--- | :--- | :--- |
+| **Dashboard** | `/` | Counts of patients, documented visits and open follow-ups. Recent visits are listed newest first with pending items, and quick links lead to every workflow. |
+| **Patient Directory** | `/patients` | Search by ID, name, medication, condition or allergy. Register new synthetic patients, including phone number. |
+| **Patient Profile** | `/patients/:patientId` | Baseline profile with inline **Edit Profile**, plus a chronological visit timeline. Resolved follow-ups are crossed out, and each visit can be compared with the previous one. |
+| **Record Visit** | `/visits/new` | Structured visit note: complaint, subjective history, family concerns, observations or vitals, medications, allergies, labs, plan, and pending items. |
+| **Pre-Visit Brief** | `/briefs` | AI brief with a summary, documented facts, and missing or pending items. **Print / Save as PDF** produces a clean, printer-friendly black-and-white layout titled with the patient's name. |
+| **Ask the Chart** | `/chat` | Patient-scoped Q&A with quick-question chips, rendered tables and lists, records used, and source visit dates. |
+| **Follow-ups** | `/follow-ups` | Every pending item across all patients. Mark items Completed or Not Applicable, filter by status, and search by patient, item or visit ID. |
+| **Compare Visits** | `/visits/compare` | Side-by-side diff of two visits. It covers medication changes (matched by drug name), lab updates, extracted measurements (BP, HR, weight, glucose, HbA1c, lipids and more, with deltas), pending items, and word-level note changes. |
+| **Activity Log** | `/activity-log` | A history of every action, kept across refreshes. Click any entry to see exactly what changed. |
 
-### Incomplete / Prototype-Stage Features
+### Usability
 
-- **Persistent Relational Storage**: Structured patient and visit lists (`GET /patients`, `GET /visits/{patient_id}`) are currently held in-memory per backend process; PostgreSQL persistence is planned but not yet implemented.
-- **Authentication & Role-Based Access Control**: User login and clinician session management are not implemented in this MVP.
+- **Load Demo Data in one click** (Settings). Loads 6 synthetic patients and 12 visits, with a progress bar, and the open page refreshes automatically.
+- **Light / Dark / System theme**, remembered between visits.
+- **Searchable patient picker** on every patient-specific page, showing conditions, allergies and medication count.
+- **Consistent patient labels**: every reference reads `P001 (Ramesh Kumar)`, alongside colour-coded initial avatars.
+- **Relative dates** ("1 week ago") with exact dates, all in one format (`15 Oct 2026`).
+- **Breadcrumbs, keyboard shortcuts**, and a **phone-friendly layout** with a collapsible sidebar.
+- **Backend status** indicator, plus clear error banners whose Retry button retries the action that failed.
+
+### Safety by design
+
+- The AI prompts forbid diagnosis and treatment recommendations, and every AI output carries a disclaimer.
+- Visit comparison uses neutral wording only. Arrows show direction, never "better" or "worse". A medication missing from a later visit is shown as "Not listed", never "stopped".
+- Registration requires confirming the data is synthetic (`is_synthetic=True` is enforced by the API).
+
+---
+
+## Two-Minute Demo
+
+1. Open **Settings** (bottom of the sidebar) and click **Load Demo Data**. Wait 30–45 seconds for the bar to complete.
+2. **Dashboard:** recent visits, open follow-ups and patient avatars appear.
+3. **Patient Directory → P003 (Vikram Patel) → Compare Visits.**
+   - Medications: amlodipine 5mg → 10mg is shown as a change.
+   - Labs: the lipid panel result has arrived.
+   - Measurements: BP 148/92 → 136/86 (−12 / −6).
+4. **Generate Brief** for P003. Documented facts and pending items (serum creatinine result, cardiology referral) appear in a few seconds. Click **Print / Save as PDF**.
+5. **Ask the Chart** for P003: *"What follow-up is still pending?"*
+6. **Follow-ups:** search "creatinine" and mark it **Completed**. The Dashboard count and P003's timeline update to match.
 
 ---
 
 ## Application Workflow
 
-1. **Register a Synthetic Patient**: Navigate to **Patient Directory** and submit a synthetic profile (e.g., `P001`) with baseline medications, allergies, conditions, and notes. The backend validates `is_synthetic=True` and retains the profile in Hindsight Cloud.
-2. **Record Clinical Visits**: Open **Record Visit**, select or enter `patient_id`, and document complaints, medication experiences (e.g., stomach discomfort after taking metformin), family concerns, observations, plan, and pending items (e.g., HbA1c recheck pending).
-3. **Retain & Isolate Memory**: Each visit is tagged with `patient:{patient_id}` in Hindsight Cloud via `aretain`.
-4. **Review Patient Timeline**: Open **Patient Profile** to inspect baseline metadata and chronological visit history.
-5. **Generate a Pre-Visit Brief**: Open **Pre-Visit Brief**, select the patient, and click **Generate Pre-Visit Brief** to recall patient-scoped memories (`tags_match="all_strict"`) and synthesize documented facts vs. missing/pending items via Groq.
-6. **Ask the Chart**: Open **Ask the Chart**, select the patient, and ask targeted questions (e.g., *"What medication experience was documented?"* or *"What follow-up is still pending?"*). Answers cite the count of recalled Hindsight memories and never cross patient boundaries.
+1. **Register a Synthetic Patient** in **Patient Directory**, or load the demo data from Settings.
+2. **Record Clinical Visits** in **Record Visit**. Document complaints, medication experiences, family concerns, observations, plan, and pending items.
+3. **Memory Retention:** each record is saved to Hindsight Cloud, tagged to that patient only.
+4. **Review the Patient Profile** and its visit timeline, and edit baseline details if needed.
+5. **Compare Visits** to see exactly what changed between any two visits.
+6. **Generate a Pre-Visit Brief** and print or save it as a PDF.
+7. **Ask the Chart** targeted questions, for example *"What medication experience was documented?"*.
+8. **Manage Follow-ups**: close items as they're resolved, and the whole app reflects the change.
 
 ---
 
 ## Technology Stack
 
 ### Frontend (`frontend/`)
-- **Framework**: React `19.3.1` with Vite `8.4.3`
-- **Routing**: React Router (`react-router-dom` `7.18.7`)
-- **Styling**: Tailwind CSS `4.3.5` (`@tailwindcss/vite`)
-- **HTTP Client**: Axios `1.22.0`
-- **Icons**: Lucide React `1.93.0`
-- **Linting**: `oxlint` `1.97.0`
+- **Framework:** React 19 with Vite 8
+- **Routing:** React Router 7
+- **Styling:** Tailwind CSS 4 (class-based dark mode)
+- **HTTP Client:** Axios (with one automatic retry on network errors)
+- **Icons:** Lucide React
+- **Linting:** oxlint
 
 ### Backend (`backend/`)
-- **Framework**: FastAPI `0.168.1` with Uvicorn `0.58.0`
-- **Configuration & Validation**: Pydantic `2.14.4`, Pydantic Settings `2.16.4`, `python-dotenv` `1.2.4`
-- **Long-Term Memory SDK**: `hindsight-client` `1.3.2` (Hindsight Cloud)
-- **LLM Inference SDK**: `groq` `1.7.0` (`AsyncGroq`)
-- **Session Storage (MVP)**: Python in-memory dictionaries (`_PATIENTS_STORE`, `_VISITS_STORE`)
+- **Framework:** FastAPI with Uvicorn
+- **Validation & Config:** Pydantic 2, Pydantic Settings, python-dotenv
+- **Long-Term Memory:** `hindsight-client` (Hindsight Cloud)
+- **LLM Inference:** `groq` (`AsyncGroq`), default model `openai/gpt-oss-120b`
+- **Session Storage (MVP):** in-memory Python dictionaries
 
 ---
 
@@ -105,16 +140,22 @@ ContinuityPlus addresses documentation fragmentation by pairing **patient-isolat
 
 ```mermaid
 flowchart LR
-    User["Clinician / Nurse Browser"] --> UI["React + Vite Frontend (Tailwind CSS, Axios)"]
-    UI -->|"HTTP REST / JSON"| API["FastAPI Backend (ContinuityPlus API)"]
-    API -->|"In-Memory Session Store"| MemStore["Session Patient & Visit Lists"]
-    API -->|"aretain / arecall (tags_match=all_strict)"| Hindsight["Hindsight Cloud (hindsight-client)"]
-    API -->|"AsyncGroq chat.completions.create"| Groq["Groq API (Llama 3.3 70B Versatile)"]
+    User["Clinician / Nurse Browser"] --> UI["React + Vite Frontend"]
+    UI -->|"REST / JSON"| API["FastAPI Backend"]
+    API -->|"Session store"| MemStore["Patients, Visits, Follow-up Statuses (in memory)"]
+    API -->|"aretain / arecall (tags_match=all_strict)"| Hindsight["Hindsight Cloud"]
+    API -->|"AsyncGroq chat completions"| Groq["Groq API"]
 ```
 
-- **Frontend (`src/services/`)**: Uses a centralized Axios instance in `src/services/api.js` configured via `VITE_API_BASE_URL`, with dedicated modules for patients, visits, briefs, and chat.
-- **Backend (`app/routes/` & `app/services/`)**: Routes validate payloads via Pydantic schemas (`app/schemas/`) and delegate all external calls to `HindsightService` and `GroqService`.
-- **Per-Patient Isolation**: Every `aretain` call attaches `tags=[f"patient:{patient_id}"]` and `metadata={"patient_id": patient_id, ...}`. Every `arecall` call passes `tags=[f"patient:{patient_id}"]` and `tags_match="all_strict"`, followed by secondary filtering on returned `tags` and `metadata`.
+- **Frontend:** a shared Axios instance in `src/services/api.js`, configured via `VITE_API_BASE_URL`. Theme and Activity Log live in React contexts saved in `localStorage`. Visit comparison runs entirely in the browser (`src/utils/visitDiff.js`).
+- **Backend:** routes validate payloads with Pydantic schemas and delegate external calls to `HindsightService` and `GroqService`.
+- **Per-Patient Isolation:**
+  - Every save attaches the tag `patient:{patient_id}` and matching metadata.
+  - Every recall filters on that tag with `tags_match="all_strict"`.
+  - Results are then double-checked against the returned tags and metadata.
+- **Memory Hygiene:**
+  - Patient profiles are saved without a date (`timestamp="unset"`), so they are never mistaken for a visit.
+  - Re-saving a profile or visit replaces the previous copy (`update_mode="replace"`) instead of duplicating it.
 
 ---
 
@@ -124,56 +165,35 @@ flowchart LR
 ContinuityPlus/
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── config.py
-│   │   ├── main.py
+│   │   ├── config.py              # Settings loaded from .env
+│   │   ├── main.py                # FastAPI app, CORS, routers, /health
 │   │   ├── routes/
-│   │   │   ├── __init__.py
-│   │   │   ├── briefs.py
-│   │   │   ├── chat.py
-│   │   │   ├── patients.py
-│   │   │   └── visits.py
-│   │   ├── schemas/
-│   │   │   ├── __init__.py
-│   │   │   ├── brief.py
-│   │   │   ├── patient.py
-│   │   │   └── visit.py
+│   │   │   ├── briefs.py          # POST /briefs
+│   │   │   ├── chat.py            # POST /chat
+│   │   │   ├── demo.py            # Demo data load / reset
+│   │   │   ├── followups.py       # Follow-up list and status updates
+│   │   │   ├── patients.py        # Register, list, get, edit patients
+│   │   │   └── visits.py          # Record and list visits
+│   │   ├── schemas/               # Pydantic models (brief, followup, patient, visit)
 │   │   └── services/
-│   │       ├── __init__.py
 │   │       ├── groq_service.py
 │   │       └── hindsight_service.py
 │   ├── .env.example
-│   ├── .gitignore
 │   └── requirements.txt
 └── frontend/
-    ├── public/
-    │   ├── favicon.svg
-    │   └── icons.svg
+    ├── public/favicon.svg
     ├── src/
-    │   ├── components/
-    │   │   ├── BackendErrorBanner.jsx
-    │   │   ├── Layout.jsx
-    │   │   ├── PatientSelector.jsx
-    │   │   └── SafetyNotice.jsx
-    │   ├── pages/
-    │   │   ├── AskChartPage.jsx
-    │   │   ├── DashboardPage.jsx
-    │   │   ├── PatientDirectoryPage.jsx
-    │   │   ├── PatientProfilePage.jsx
-    │   │   ├── PreVisitBriefPage.jsx
-    │   │   └── RecordVisitPage.jsx
-    │   ├── services/
-    │   │   ├── api.js
-    │   │   ├── briefService.js
-    │   │   ├── chatService.js
-    │   │   ├── patientService.js
-    │   │   └── visitService.js
+    │   ├── components/            # Layout, Breadcrumbs, PatientSelector, PatientAvatar,
+    │   │                          # MarkdownText, SafetyNotice, BackendErrorBanner
+    │   ├── contexts/              # ThemeContext, ActivityLogContext
+    │   ├── pages/                 # Dashboard, Directory, Profile, Record Visit, Brief,
+    │   │                          # Ask the Chart, Follow-ups, Compare Visits, Activity Log
+    │   ├── services/              # API clients (patients, visits, briefs, chat, follow-ups, demo)
+    │   ├── utils/                 # visitDiff, relativeTime, followUpStatus, patientLabel
     │   ├── App.jsx
-    │   ├── index.css
+    │   ├── index.css              # Tailwind, dark mode variant, print styles
     │   └── main.jsx
     ├── .env.example
-    ├── .gitignore
-    ├── .oxlintrc.json
     ├── index.html
     ├── package.json
     └── vite.config.js
@@ -185,8 +205,8 @@ ContinuityPlus/
 
 ### Prerequisites
 - **Python 3.11+** (with `pip` and `venv`)
-- **Node.js 20+** and **npm** (verified with Node `v24.11.1` and npm `11.6.2`)
-- Valid **Hindsight Cloud** API key and **Groq** API key
+- **Node.js 20+** and **npm**
+- A **Hindsight Cloud** API key and a **Groq** API key
 
 ### 1. Clone the Repository
 
@@ -195,41 +215,27 @@ git clone https://github.com/shreyaagraa/ContinuityPlus.git
 cd ContinuityPlus
 ```
 
-### 2. Backend Setup (`backend/`)
+### 2. Backend Setup
 
 ```bash
 cd backend
 python -m venv venv
-```
-
-Activate the virtual environment:
-- **Windows (PowerShell):**
-  ```powershell
-  .\venv\Scripts\Activate.ps1
-  ```
-- **macOS / Linux:**
-  ```bash
-  source venv/bin/activate
-  ```
-
-Install dependencies and configure environment variables:
-
-```bash
+source venv/bin/activate          # Windows PowerShell: .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env
-```
-
-Edit `backend/.env` with your `GROQ_API_KEY` and `HINDSIGHT_API_KEY`, then start the FastAPI server:
-
-```bash
+cp .env.example .env              # then add your GROQ_API_KEY and HINDSIGHT_API_KEY
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Interactive API docs will be available at `http://127.0.0.1:8000/docs`.
+Interactive API docs: `http://127.0.0.1:8000/docs`
 
-### 3. Frontend Setup (`frontend/`)
+> **macOS SSL error** (`ClientConnectorCertificateError` when contacting Hindsight): run this in the same terminal before starting the server.
+> ```bash
+> export SSL_CERT_FILE=$(python -c "import certifi; print(certifi.where())")
+> ```
 
-Open a new terminal from the repository root:
+### 3. Frontend Setup
+
+In a new terminal, from the repository root:
 
 ```bash
 cd frontend
@@ -238,7 +244,13 @@ cp .env.example .env
 npm run dev
 ```
 
-The Vite development server will start (typically at `http://localhost:5173`).
+Open `http://localhost:5173`, then go to **Settings → Load Demo Data**.
+
+> **Testing on a phone (same Wi-Fi):**
+> 1. Start the backend with `--host 0.0.0.0`.
+> 2. Start the frontend with `VITE_API_BASE_URL=http://<your-computer-ip>:8000 npm run dev -- --host`.
+> 3. Open `http://<your-computer-ip>:5173` on the phone.
+> 4. Add the phone's origin to `CORS_ORIGINS` if requests are blocked.
 
 ---
 
@@ -246,98 +258,123 @@ The Vite development server will start (typically at `http://localhost:5173`).
 
 ### Backend (`backend/.env`)
 
-| Variable | Required | Purpose | Example Placeholder |
+| Variable | Required | Purpose | Example |
 | :--- | :--- | :--- | :--- |
-| `GROQ_API_KEY` | Yes | API key for `AsyncGroq` | `your_groq_api_key_here` |
-| `GROQ_MODEL` | Yes | Groq chat completion model ID | `llama-3.3-70b-versatile` |
+| `GROQ_API_KEY` | Yes | API key for Groq | `your_groq_api_key_here` |
+| `GROQ_MODEL` | No | Groq chat model ID | `openai/gpt-oss-120b` (default) |
 | `HINDSIGHT_API_KEY` | Yes | API key for Hindsight Cloud | `your_hindsight_api_key_here` |
-| `HINDSIGHT_BANK_ID` | Yes | Hindsight memory bank identifier | `continuityplus-patients` |
-| `HINDSIGHT_BASE_URL` | No | Hindsight Cloud API base URL | `https://api.hindsight.vectorize.io` |
-| `CORS_ORIGINS` | No | Allowed frontend origins (JSON list) | `["http://localhost:3000","http://localhost:5173"]` |
+| `HINDSIGHT_BANK_ID` | Yes | Hindsight memory bank | `continuityplus-patients` |
+| `HINDSIGHT_BASE_URL` | No | Hindsight API base URL | `https://api.hindsight.vectorize.io` |
+| `CORS_ORIGINS` | No | Allowed frontend origins (JSON list) | `["http://localhost:5173"]` |
+
+> `llama-3.3-70b-versatile`, the previous default, is no longer available on Groq and returns `NotFoundError`. Use `openai/gpt-oss-120b`.
 
 ### Frontend (`frontend/.env`)
 
-| Variable | Required | Purpose | Example Placeholder |
+| Variable | Required | Purpose | Example |
 | :--- | :--- | :--- | :--- |
-| `VITE_API_BASE_URL` | No | Base URL for FastAPI backend requests | `http://127.0.0.1:8000` |
+| `VITE_API_BASE_URL` | No | Backend base URL | `http://127.0.0.1:8000` |
 
 ---
 
 ## API Documentation
 
-| Method | Endpoint | Purpose | Request Body / Params | Response Behavior |
+| Method | Endpoint | Purpose | Body / Params | Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Backend health check | None | Returns `{"status": "ok", "service": "ContinuityPlus API", "version": "0.1.0"}`. |
-| `POST` | `/patients` | Register synthetic patient & retain baseline | `PatientCreate` (`patient_id`, `full_name`, optional demographics/meds/allergies/conditions/notes, `is_synthetic: true`) | `201 Created` with `PatientResponse` (`patient`, `hindsight_retained`, `message`). |
-| `GET` | `/patients` | List session patients | None | `200 OK` with `PatientListResponse` (`patients`, `count`). |
-| `GET` | `/patients/{patient_id}` | Get synthetic patient profile | Path: `patient_id` | `200 OK` with `PatientRecord`, or `404` if not in current session. |
-| `POST` | `/visits` | Record clinical visit & retain memory | `VisitCreate` (`patient_id`, `chief_complaint`, optional `visit_date`, `visit_type`, `subjective_notes`, `objective_notes`, `medications_reviewed`, `allergies_reviewed`, `labs_or_tests`, `documented_plan`, `missing_information`) | `201 Created` with `VisitResponse` (`visit`, `hindsight_retained`, `message`). |
-| `GET` | `/visits/{patient_id}` | List patient visits | Path: `patient_id` | `200 OK` with `VisitListResponse` (`patient_id`, `visits`, `count`). |
-| `POST` | `/briefs` | Generate pre-visit continuity brief | `BriefRequest` (`patient_id`, optional `focus`) | `200 OK` with `BriefResponse` (`summary`, `documented_facts`, `missing_information`, `sources_count`, `generated_at`, `disclaimer`). |
-| `POST` | `/chat` | Query documented patient history | `ChatRequest` (`patient_id`, `question`) | `200 OK` with `ChatResponse` (`patient_id`, `answer`, `sources_count`, `disclaimer`). |
+| `GET` | `/health` | Health check | – | `{"status": "ok", "service": "ContinuityPlus API", "version": "0.1.0"}` |
+| `POST` | `/patients` | Register a synthetic patient | `patient_id`, `full_name`, optional `date_of_birth`, `sex`, `phone`, `allergies`, `medications`, `conditions`, `notes`, `is_synthetic: true` | `201` with `patient`, `hindsight_retained`, `message` |
+| `GET` | `/patients` | List session patients | – | `patients`, `count` |
+| `GET` | `/patients/{patient_id}` | Get a patient profile | Path: `patient_id` | Patient record, or `404` if not in session |
+| `PATCH` | `/patients/{patient_id}` | Edit a profile (ID and name are fixed) | Any of `date_of_birth`, `sex`, `phone`, `allergies`, `medications`, `conditions`, `notes` | Updated `patient`; memory copy is replaced |
+| `POST` | `/visits` | Record a visit | `patient_id`, `chief_complaint`, optional `visit_date`, `visit_type`, `subjective_notes`, `objective_notes`, `medications_reviewed`, `allergies_reviewed`, `labs_or_tests`, `documented_plan`, `missing_information` | `201` with `visit`, `hindsight_retained`, `message` |
+| `GET` | `/visits/{patient_id}` | List a patient's visits | Path: `patient_id` | `patient_id`, `visits`, `count` |
+| `POST` | `/briefs` | Generate a pre-visit brief | `patient_id`, optional `focus` | `summary`, `documented_facts`, `missing_information`, `sources_count`, `generated_at`, `disclaimer` |
+| `POST` | `/chat` | Ask the chart | `patient_id`, `question` | `answer`, `sources_count`, `source_visits`, `disclaimer` |
+| `GET` | `/follow-ups` | All pending/missing items | – | `items` with `item_id`, patient, visit, `description`, `status` |
+| `PATCH` | `/follow-ups/{item_id}` | Update a follow-up status | `status`: `pending` \| `completed` \| `not_applicable` | Updated item |
+| `POST` | `/demo/load` | Load 6 demo patients and 12 visits | – | Counts and `hindsight_retained` (no-op if already loaded) |
+| `POST` | `/demo/reset` | Clear session data and follow-up statuses | – | `message` (Hindsight memories are kept) |
+
+---
+
+## Keyboard Shortcuts
+
+Available anywhere outside a text field:
+
+| Key | Action |
+| :--- | :--- |
+| `/` | Search patients |
+| `N` | Record Visit |
+| `B` | Pre-Visit Brief |
+| `C` | Ask the Chart |
+| `F` | Follow-ups |
+| `?` | Show / hide the shortcut panel |
 
 ---
 
 ## Screenshots
 
-Application screenshots are not yet committed to the repository. Once captured, add them here:
+Screenshots are not yet committed. Suggested captures:
 
-- `[Placeholder: Dashboard Overview]`
-- `[Placeholder: Patient Directory & Registration]`
-- `[Placeholder: Patient Profile & Chronological Visit Timeline]`
-- `[Placeholder: Pre-Visit Continuity Brief]`
-- `[Placeholder: Ask the Chart]`
+- Dashboard (light and dark)
+- Compare Visits for P003
+- Pre-Visit Brief and its printed PDF
+- Ask the Chart with a table answer
+- Follow-ups with search
 
 ---
 
 ## Security and Privacy
 
-- **Synthetic Data Only**: `PatientCreate` enforces `is_synthetic=True`, and the UI displays synthetic-only notices across all pages. Real Protected Health Information (PHI) must never be entered.
-- **Strict Per-Patient Isolation**: All Hindsight memory writes and reads require a validated `patient_id`, apply `tags=[f"patient:{patient_id}"]` with `tags_match="all_strict"`, and perform secondary filtering on returned tags and metadata.
-- **No Secret Exposure**: API keys are loaded via Pydantic Settings from `.env` and are never returned in API responses; service error handlers return sanitized error messages.
-- **Current Security Limitations**: The MVP has no user authentication, authorization, audit logging, or encrypted database persistence.
+- **Synthetic Data Only:** the API enforces `is_synthetic=True`, and every page shows a synthetic-data notice. Real Protected Health Information (PHI) must never be entered.
+- **Strict Per-Patient Isolation:** every memory read and write is scoped to one validated `patient_id` with `tags_match="all_strict"`, plus a secondary check on the returned tags and metadata.
+- **No Secret Exposure:** API keys are loaded from `backend/.env` (git-ignored) and never returned by the API. Error responses are sanitised.
+- **Non-Diagnostic Output:** AI prompts forbid diagnosis and treatment advice, and the comparison view uses neutral, descriptive language only.
+- **Known gaps (MVP):** no authentication, authorisation, server-side audit log, or encrypted persistence.
 
 ---
 
 ## Current Limitations
 
-1. **In-Memory Session Lists**: `_PATIENTS_STORE` and `_VISITS_STORE` are stored in Python memory. Restarting the FastAPI server clears `GET /patients` and `GET /visits/{patient_id}`, although memories already retained in Hindsight Cloud remain queryable by `patient_id` via `POST /briefs` and `POST /chat`.
-2. **No Database Persistence**: PostgreSQL integration is not yet implemented.
-3. **No Authentication**: Endpoints are open for local hackathon demonstration via CORS-configured localhost origins.
-4. **No Automated Frontend Browser Suite**: Frontend production build (`vite build`) and linting (`oxlint`) are verified, and backend API workflows were tested via `httpx.AsyncClient`, while interactive browser E2E tests have not yet been added.
+1. **In-Memory Session Data:** patients, visits and follow-up statuses live in the backend process. Restarting the server (including auto-reload after a code change) clears them, so click **Load Demo Data** again.
+2. **Long-Term Memory Outlives Sessions:** anything saved to Hindsight stays there after **Reset** or a restart, so briefs and chat keep remembering it. Avoid recording throwaway test visits for the demo patients.
+3. **Browser-Local Activity Log:** the Activity Log is stored in the browser's `localStorage`. It is per device and is not a server-side audit trail.
+4. **No Database or Authentication:** PostgreSQL persistence and clinician login are not implemented.
+5. **No Automated Tests:** the production build and lint are verified, but there are no backend `pytest` or browser E2E suites yet.
 
 ---
 
 ## Future Enhancements
 
-*Planned improvements (not yet implemented):*
+*Planned (not yet implemented):*
 
-- **Persistent Database Storage**: Add PostgreSQL with async SQLAlchemy and Alembic migrations for durable structured patient and visit records.
-- **Authentication & RBAC**: Add clinician login, role-based access control, and audit trails.
-- **Advanced Continuity Intelligence**: Surface longitudinal medication adherence trends, lab result timelines, and structured follow-up reminders.
-- **Interoperability**: Support HL7 FHIR R4 import/export for synthetic patient bundles.
-- **Automated Testing**: Add `pytest` suites for backend routes and Playwright/Vitest tests for frontend workflows.
+- **Persistent Storage:** PostgreSQL with async SQLAlchemy and Alembic migrations.
+- **Authentication & RBAC:** clinician login, role-based access, and a server-side audit trail.
+- **Longitudinal Views:** charts of lab values and vitals over time, and follow-up due dates with reminders.
+- **Interoperability:** HL7 FHIR R4 import/export for synthetic patient bundles.
+- **Automated Testing:** `pytest` for API routes, and Playwright/Vitest for frontend workflows.
 
 ---
 
-## Demo and Deployment
+## Deployment
 
-- **Deployment Configuration**: No cloud deployment manifests (e.g., `Dockerfile`, `render.yaml`, `vercel.json`) or live hosted URLs are currently configured in this repository.
-- **Local Demo Scenario**: Run both backend and frontend locally, register synthetic patient `P001`, record Visit 1 (elevated blood sugar, metformin, stomach discomfort, daughter Priya's dietary concerns) and Visit 2 (continued stomach discomfort, dietary changes discussed, HbA1c recheck pending), then generate a Pre-Visit Brief and query `Ask the Chart` for medication experiences and pending follow-ups.
+- **Frontend:** a static Vite build (`npm run build` → `frontend/dist`). It can be hosted on Vercel or any static host. Set `VITE_API_BASE_URL` to the hosted backend URL in the host's environment settings.
+- **Backend:** must be hosted separately (for example Render, Railway or Fly.io) with the same environment variables as `backend/.env`. Add the frontend's URL to `CORS_ORIGINS`.
+- No deployment manifests (`Dockerfile`, `vercel.json`, `render.yaml`) are included yet.
 
 ---
 
 ## Contributing
 
-1. Fork the repository and create a feature branch from `main`.
-2. Keep changes scoped and never commit `.env` files, API keys, or real patient data.
-3. Verify the frontend builds cleanly (`npm run build` and `npm run lint` in `frontend/`) and backend endpoints start cleanly before opening a pull request.
+1. Create a feature branch from `main`.
+2. Never commit `backend/.env`, API keys, or real patient data.
+3. Before opening a pull request, run `npm run build` and `npm run lint` in `frontend/`, and confirm the backend starts cleanly.
 
 ---
 
 ## Disclaimer
 
-ContinuityPlus is an experimental prototype created for hackathon demonstration and educational purposes only. It uses synthetic patient data, does not provide medical advice, diagnosis, or treatment recommendations, and is not a substitute for professional clinical judgment.
+ContinuityPlus is an experimental prototype created for hackathon demonstration and educational purposes only. It uses synthetic patient data, does not provide medical advice, diagnosis, or treatment recommendations, and is not a substitute for professional clinical judgement.
 
 ---
 

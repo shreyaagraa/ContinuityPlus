@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
 
     GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
 
     HINDSIGHT_API_KEY: str = ""
     HINDSIGHT_BANK_ID: str = "continuityplus-patients"
