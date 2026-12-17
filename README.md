@@ -74,7 +74,7 @@ ContinuityPlus pairs **patient-isolated long-term memory** with **constrained do
 
 ### Usability
 
-- **Load Demo Data in one click** (Settings). Loads 6 synthetic patients and 12 visits, with a progress bar, and the open page refreshes automatically.
+- **Demo data ready on startup:** the backend starts with 6 synthetic patients and 12 visits already loaded. **Settings → Load Demo Data** restores them after a Reset and re-saves them to Hindsight, with a progress bar. The open page refreshes automatically.
 - **Light / Dark / System theme**, remembered between visits.
 - **Searchable patient picker** on every patient-specific page, showing conditions, allergies and medication count.
 - **Consistent patient labels**: every reference reads `P001 (Ramesh Kumar)`, alongside colour-coded initial avatars.
@@ -92,7 +92,7 @@ ContinuityPlus pairs **patient-isolated long-term memory** with **constrained do
 
 ## Two-Minute Demo
 
-1. Open **Settings** (bottom of the sidebar) and click **Load Demo Data**. Wait 30–45 seconds for the bar to complete.
+1. Demo data is already loaded when the backend starts. *First run with a new Hindsight bank only:* open **Settings** (bottom of the sidebar) and click **Load Demo Data** once (30–45 seconds), so briefs and Ask the Chart have memories to read.
 2. **Dashboard:** recent visits, open follow-ups and patient avatars appear.
 3. **Patient Directory → P003 (Vikram Patel) → Compare Visits.**
    - Medications: amlodipine 5mg → 10mg is shown as a change.
@@ -245,7 +245,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:5173`, then go to **Settings → Load Demo Data**.
+Open `http://localhost:5173`. The demo patients are already there. If your Hindsight bank is new, click **Settings → Load Demo Data** once so their memories are saved.
 
 > **Testing on a phone (same Wi-Fi):**
 > 1. Start the backend with `--host 0.0.0.0`.
@@ -266,6 +266,7 @@ Open `http://localhost:5173`, then go to **Settings → Load Demo Data**.
 | `HINDSIGHT_API_KEY` | Yes | API key for Hindsight Cloud | `your_hindsight_api_key_here` |
 | `HINDSIGHT_BANK_ID` | Yes | Hindsight memory bank | `continuityplus-patients` |
 | `HINDSIGHT_BASE_URL` | No | Hindsight API base URL | `https://api.hindsight.vectorize.io` |
+| `SEED_DEMO_DATA` | No | Start with the 6 demo patients and 12 visits in the session (no Hindsight writes) | `true` (default) |
 | `CORS_ORIGINS` | No | Allowed frontend origins (JSON list) | `["http://localhost:5173"]` |
 
 > `llama-3.3-70b-versatile`, the previous default, is no longer available on Groq and returns `NotFoundError`. Use `openai/gpt-oss-120b`.
@@ -293,7 +294,7 @@ Open `http://localhost:5173`, then go to **Settings → Load Demo Data**.
 | `POST` | `/chat` | Ask the chart | `patient_id`, `question` | `answer`, `sources_count`, `source_visits`, `disclaimer` |
 | `GET` | `/follow-ups` | All pending/missing items | – | `items` with `item_id`, patient, visit, `description`, `status` |
 | `PATCH` | `/follow-ups/{item_id}` | Update a follow-up status | `status`: `pending` \| `completed` \| `not_applicable` | Updated item |
-| `POST` | `/demo/load` | Load 6 demo patients and 12 visits | – | Counts and `hindsight_retained` (no-op if already loaded) |
+| `POST` | `/demo/load` | Restore the demo patients and visits, and re-save them to Hindsight | – | Counts and `hindsight_retained`. Safe to repeat: saves replace earlier copies |
 | `POST` | `/demo/reset` | Clear session data and follow-up statuses | – | `message` (Hindsight memories are kept) |
 
 ---
@@ -337,7 +338,7 @@ Screenshots are not yet committed. Suggested captures:
 
 ## Current Limitations
 
-1. **In-Memory Session Data:** patients, visits and follow-up statuses live in the backend process. Restarting the server (including auto-reload after a code change) clears them, so click **Load Demo Data** again. On serverless hosting such as Vercel this data is not reliable at all (see [Deployment](#deployment)).
+1. **In-Memory Session Data:** patients, visits and follow-up statuses live in the backend process. On every start (including auto-reload after a code change), the demo patients and visits are re-added automatically. Anything else created in the session, and all follow-up status changes, is cleared. On serverless hosting such as Vercel this can happen between any two requests (see [Deployment](#deployment)).
 2. **Long-Term Memory Outlives Sessions:** anything saved to Hindsight stays there after **Reset** or a restart, so briefs and chat keep remembering it. Avoid recording throwaway test visits for the demo patients.
 3. **Browser-Local Activity Log:** the Activity Log is stored in the browser's `localStorage`. It is per device and is not a server-side audit trail.
 4. **No Database or Authentication:** PostgreSQL persistence and clinician login are not implemented.
@@ -370,14 +371,17 @@ Screenshots are not yet committed. Suggested captures:
 
 Every push to `main` triggers a new deployment.
 
+**Already handled in the code:**
+
+- `frontend/.env.production` sets `VITE_API_BASE_URL=/api`, so the deployed site calls its own `/api` route. Local `npm run dev` still uses `frontend/.env` (`http://127.0.0.1:8000`).
+- The backend serves every route both with and without the `/api` prefix (`/health` and `/api/health`).
+
 **Setup checklist:**
 
-1. In the Vercel project's environment variables, add the backend variables from [Environment Variables](#environment-variables): `GROQ_API_KEY`, `GROQ_MODEL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK_ID` and `HINDSIGHT_BASE_URL`.
-2. Point the frontend at the backend route by setting `VITE_API_BASE_URL` to `/api` (or to the full deployment URL plus `/api`).
-3. Check routing after deploying by opening `/api/health`. The FastAPI routes themselves have no `/api` prefix (they are `/health`, `/patients`, and so on). If `/api/health` returns 404, the prefix is not being removed before requests reach FastAPI. The backend routes would then need an `/api` prefix.
-4. If the frontend and backend end up on different domains, add the frontend's URL to `CORS_ORIGINS`.
+1. In the Vercel project's environment variables, add the backend variables from [Environment Variables](#environment-variables): `GROQ_API_KEY`, `GROQ_MODEL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK_ID` and `HINDSIGHT_BASE_URL`. Then redeploy.
+2. After deploying, open `<your-vercel-url>/api/health`. It should return `{"status":"ok",...}`.
 
-> **In-memory data on serverless:** the backend keeps session data (patients, visits, follow-up statuses) in memory. Vercel runs Python as short-lived serverless functions, so this data can disappear between requests or differ between instances. Demo data loaded on the hosted site may vanish unexpectedly. Hindsight memories, and so briefs and Ask the Chart, are unaffected. For a reliable live demo, run the backend locally or on an always-on host (for example Render, Railway or Fly.io).
+> **In-memory data on serverless:** the backend keeps session data in memory, and Vercel runs Python as short-lived serverless functions. Every new instance starts with the demo patients and visits, so the Dashboard, Directory, Compare Visits and Follow-ups always have data, and briefs and Ask the Chart read from Hindsight. Anything changed on the hosted site, such as new patients, new visits, profile edits or follow-up statuses, can disappear between requests. Use a local or always-on backend (for example Render, Railway or Fly.io) to demo those features reliably.
 
 ### Other hosts
 

@@ -298,24 +298,29 @@ class DemoResetResponse(BaseModel):
     message: str
 
 
+def seed_demo_session() -> None:
+    """Add any missing demo patients and visits to the session store. Never writes to Hindsight.
+
+    Runs at startup so every backend instance (including short-lived serverless ones) has the demo
+    data. Records already in the session, such as an edited demo profile, are left untouched.
+    """
+    for patient in _build_demo_patients():
+        _PATIENTS_STORE.setdefault(patient.patient_id, patient)
+    existing_visit_ids = {v.visit_id for visits in _VISITS_STORE.values() for v in visits}
+    for visit in _build_demo_visits():
+        if visit.visit_id not in existing_visit_ids:
+            _VISITS_STORE.setdefault(visit.patient_id, []).append(visit)
+
+
 @router.post("/load", response_model=DemoLoadResponse)
 async def load_demo_data() -> DemoLoadResponse:
-    """Load synthetic demo patients and visits into the session."""
-    if any(pid in _PATIENTS_STORE for pid in DEMO_PATIENT_IDS):
-        return DemoLoadResponse(
-            message="Demo data is already loaded.",
-            patients_loaded=0,
-            visits_loaded=0,
-            hindsight_retained=False,
-        )
+    """Restore demo data in the session and (re)save it to Hindsight.
 
-    patients = _build_demo_patients()
-    visits = _build_demo_visits()
-
-    for p in patients:
-        _PATIENTS_STORE[p.patient_id] = p
-    for v in visits:
-        _VISITS_STORE.setdefault(v.patient_id, []).append(v)
+    Safe to repeat: saves replace the previous copy of each record instead of duplicating it.
+    """
+    seed_demo_session()
+    patients = [_PATIENTS_STORE[pid] for pid in sorted(DEMO_PATIENT_IDS)]
+    visits = [v for pid in sorted(DEMO_PATIENT_IDS) for v in _VISITS_STORE.get(pid, []) if v.visit_id.startswith("vis_demo_")]
 
     hindsight_ok = True
     try:

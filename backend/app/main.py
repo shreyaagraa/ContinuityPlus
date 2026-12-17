@@ -20,6 +20,26 @@ app = FastAPI(
     ),
 )
 
+class StripApiPrefixMiddleware:
+    """Serve every route at both /x and /api/x.
+
+    On Vercel the backend is mounted under /api (see vercel.json), while locally it runs at the root.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] in ("http", "websocket") and (path == "/api" or path.startswith("/api/")):
+            scope = dict(scope)
+            scope["path"] = path[4:] or "/"
+            if scope.get("raw_path"):
+                scope["raw_path"] = scope["raw_path"][4:] or b"/"
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(StripApiPrefixMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -67,3 +87,6 @@ app.include_router(briefs.router)
 app.include_router(chat.router)
 app.include_router(followups.router)
 app.include_router(demo.router)
+
+if settings.SEED_DEMO_DATA:
+    demo.seed_demo_session()

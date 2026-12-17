@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     HINDSIGHT_BANK_ID: str = "continuityplus-patients"
     HINDSIGHT_BASE_URL: str = "https://api.hindsight.vectorize.io"
 
+    # Put the demo patients and visits in the session store at startup (no Hindsight writes).
+    SEED_DEMO_DATA: bool = True
+
     CORS_ORIGINS: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
