@@ -163,6 +163,7 @@ flowchart LR
 
 ```text
 ContinuityPlus/
+├── vercel.json                    # Vercel multi-service deployment (frontend + backend)
 ├── backend/
 │   ├── app/
 │   │   ├── config.py              # Settings loaded from .env
@@ -336,7 +337,7 @@ Screenshots are not yet committed. Suggested captures:
 
 ## Current Limitations
 
-1. **In-Memory Session Data:** patients, visits and follow-up statuses live in the backend process. Restarting the server (including auto-reload after a code change) clears them, so click **Load Demo Data** again.
+1. **In-Memory Session Data:** patients, visits and follow-up statuses live in the backend process. Restarting the server (including auto-reload after a code change) clears them, so click **Load Demo Data** again. On serverless hosting such as Vercel this data is not reliable at all (see [Deployment](#deployment)).
 2. **Long-Term Memory Outlives Sessions:** anything saved to Hindsight stays there after **Reset** or a restart, so briefs and chat keep remembering it. Avoid recording throwaway test visits for the demo patients.
 3. **Browser-Local Activity Log:** the Activity Log is stored in the browser's `localStorage`. It is per device and is not a server-side audit trail.
 4. **No Database or Authentication:** PostgreSQL persistence and clinician login are not implemented.
@@ -358,9 +359,30 @@ Screenshots are not yet committed. Suggested captures:
 
 ## Deployment
 
-- **Frontend:** a static Vite build (`npm run build` → `frontend/dist`). It can be hosted on Vercel or any static host. Set `VITE_API_BASE_URL` to the hosted backend URL in the host's environment settings.
-- **Backend:** must be hosted separately (for example Render, Railway or Fly.io) with the same environment variables as `backend/.env`. Add the frontend's URL to `CORS_ORIGINS`.
-- No deployment manifests (`Dockerfile`, `vercel.json`, `render.yaml`) are included yet.
+### Vercel (configured)
+
+[`vercel.json`](vercel.json) deploys the repository as two Vercel services from one project:
+
+| Service | Root | Framework | Receives |
+| :--- | :--- | :--- | :--- |
+| `frontend` | `frontend/` | Vite | Every path except `/api/*` |
+| `backend` | `backend/` | FastAPI | Requests to `/api/*` |
+
+Every push to `main` triggers a new deployment.
+
+**Setup checklist:**
+
+1. In the Vercel project's environment variables, add the backend variables from [Environment Variables](#environment-variables): `GROQ_API_KEY`, `GROQ_MODEL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK_ID` and `HINDSIGHT_BASE_URL`.
+2. Point the frontend at the backend route by setting `VITE_API_BASE_URL` to `/api` (or to the full deployment URL plus `/api`).
+3. Check routing after deploying by opening `/api/health`. The FastAPI routes themselves have no `/api` prefix (they are `/health`, `/patients`, and so on). If `/api/health` returns 404, the prefix is not being removed before requests reach FastAPI. The backend routes would then need an `/api` prefix.
+4. If the frontend and backend end up on different domains, add the frontend's URL to `CORS_ORIGINS`.
+
+> **In-memory data on serverless:** the backend keeps session data (patients, visits, follow-up statuses) in memory. Vercel runs Python as short-lived serverless functions, so this data can disappear between requests or differ between instances. Demo data loaded on the hosted site may vanish unexpectedly. Hindsight memories, and so briefs and Ask the Chart, are unaffected. For a reliable live demo, run the backend locally or on an always-on host (for example Render, Railway or Fly.io).
+
+### Other hosts
+
+- **Frontend:** any static host can serve the Vite build (`npm run build` → `frontend/dist`). Set `VITE_API_BASE_URL` to the backend URL at build time.
+- **Backend:** any host that runs `uvicorn app.main:app`, with the variables from `backend/.env`.
 
 ---
 
