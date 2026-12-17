@@ -51,4 +51,5 @@ class ChatResponse(BaseModel):
     patient_id: str
     answer: str
     sources_count: int
+    source_visits: list[dict[str, str | None]] = Field(default_factory=list)
     disclaimer: str

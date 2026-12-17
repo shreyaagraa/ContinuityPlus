@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Calendar,
+  ChevronDown,
   ClipboardPlus,
   FileText,
   MessageSquareText,
@@ -22,6 +23,7 @@ export default function PatientProfilePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notFoundInSession, setNotFoundInSession] = useState(false)
+  const [expandedVisits, setExpandedVisits] = useState(new Set())
 
   const fetchProfile = useCallback(async () => {
     try {
@@ -53,6 +55,9 @@ export default function PatientProfilePage() {
             new Date(b.visit_date || b.recorded_at)
         )
         setVisits(sorted)
+        if (sorted.length > 0) {
+          setExpandedVisits(new Set([sorted[sorted.length - 1].visit_id]))
+        }
       } else if (patientRes.status === 'fulfilled') {
         setError(extractApiError(visitsRes.reason).message)
       }
@@ -242,79 +247,107 @@ export default function PatientProfilePage() {
               </div>
             ) : (
               <ol className="relative mt-6 space-y-6 border-l-2 border-slate-200 pl-6">
-                {visits.map((visit, idx) => (
-                  <li key={visit.visit_id} className="relative">
-                    <span className="absolute -left-[31px] top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-teal-600 bg-white" />
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
-                            Visit {idx + 1}
-                          </span>
-                          <span className="text-sm font-semibold text-slate-900">
-                            {visit.chief_complaint}
-                          </span>
-                          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
-                            {visit.visit_type}
-                          </span>
-                        </div>
-                        <span className="text-xs font-medium text-slate-500">
-                          {visit.visit_date || new Date(visit.recorded_at).toLocaleDateString()}
-                        </span>
+                {visits.map((visit, idx) => {
+                  const isExpanded = expandedVisits.has(visit.visit_id)
+                  const toggleExpand = () =>
+                    setExpandedVisits((prev) => {
+                      const next = new Set(prev)
+                      if (next.has(visit.visit_id)) next.delete(visit.visit_id)
+                      else next.add(visit.visit_id)
+                      return next
+                    })
+                  return (
+                    <li key={visit.visit_id} className="relative">
+                      <span className="absolute -left-[31px] top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-teal-600 bg-white" />
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/50">
+                        <button
+                          type="button"
+                          onClick={toggleExpand}
+                          className="flex w-full items-center justify-between gap-2 p-4 text-left"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold uppercase tracking-wide text-teal-700">
+                              Visit {idx + 1}
+                            </span>
+                            <span className="text-sm font-semibold text-slate-900">
+                              {visit.chief_complaint}
+                            </span>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
+                              {visit.visit_type}
+                            </span>
+                            {!isExpanded && visit.missing_information?.length > 0 && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                                {visit.missing_information.length} pending
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="text-xs font-medium text-slate-500">
+                              {visit.visit_date || new Date(visit.recorded_at).toLocaleDateString()}
+                            </span>
+                            <ChevronDown
+                              className={`h-4 w-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                            />
+                          </div>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="border-t border-slate-200 px-4 pb-4 pt-3">
+                            {visit.subjective_notes && (
+                              <p className="text-sm leading-relaxed text-slate-700">
+                                <strong className="font-semibold text-slate-800">Subjective: </strong>
+                                {visit.subjective_notes}
+                              </p>
+                            )}
+
+                            {visit.objective_notes && (
+                              <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+                                <strong className="font-semibold text-slate-800">Observations: </strong>
+                                {visit.objective_notes}
+                              </p>
+                            )}
+
+                            <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
+                              {visit.medications_reviewed?.length > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200">
+                                  <Pill className="h-3.5 w-3.5 text-teal-700" />
+                                  Meds: {visit.medications_reviewed.join(', ')}
+                                </span>
+                              )}
+                              {visit.allergies_reviewed?.length > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200">
+                                  Allergies: {visit.allergies_reviewed.join(', ')}
+                                </span>
+                              )}
+                              {visit.labs_or_tests?.length > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200">
+                                  Labs/Tests: {visit.labs_or_tests.join(', ')}
+                                </span>
+                              )}
+                            </div>
+
+                            {visit.documented_plan && (
+                              <p className="mt-2.5 text-xs text-slate-700">
+                                <strong className="font-semibold text-slate-800">Documented Plan: </strong>
+                                {visit.documented_plan}
+                              </p>
+                            )}
+
+                            {visit.missing_information?.length > 0 && (
+                              <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                                <span>
+                                  <strong>Pending / Missing: </strong>
+                                  {visit.missing_information.join('; ')}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-
-                      {visit.subjective_notes && (
-                        <p className="mt-2.5 text-sm leading-relaxed text-slate-700">
-                          <strong className="font-semibold text-slate-800">Subjective: </strong>
-                          {visit.subjective_notes}
-                        </p>
-                      )}
-
-                      {visit.objective_notes && (
-                        <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
-                          <strong className="font-semibold text-slate-800">Observations: </strong>
-                          {visit.objective_notes}
-                        </p>
-                      )}
-
-                      <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600">
-                        {visit.medications_reviewed?.length > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200">
-                            <Pill className="h-3.5 w-3.5 text-teal-700" />
-                            Meds: {visit.medications_reviewed.join(', ')}
-                          </span>
-                        )}
-                        {visit.allergies_reviewed?.length > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200">
-                            Allergies: {visit.allergies_reviewed.join(', ')}
-                          </span>
-                        )}
-                        {visit.labs_or_tests?.length > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200">
-                            Labs/Tests: {visit.labs_or_tests.join(', ')}
-                          </span>
-                        )}
-                      </div>
-
-                      {visit.documented_plan && (
-                        <p className="mt-2.5 text-xs text-slate-700">
-                          <strong className="font-semibold text-slate-800">Documented Plan: </strong>
-                          {visit.documented_plan}
-                        </p>
-                      )}
-
-                      {visit.missing_information?.length > 0 && (
-                        <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
-                          <span>
-                            <strong>Pending / Missing: </strong>
-                            {visit.missing_information.join('; ')}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  )
+                })}
               </ol>
             )}
           </div>

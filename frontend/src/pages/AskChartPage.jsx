@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Database, FileText, MessageSquareText, Send } from 'lucide-react'
+import { Calendar, Database, FileText, MessageSquareText, Send } from 'lucide-react'
 import { extractApiError } from '../services/api'
 import { askChart } from '../services/chatService'
 import { getPatients } from '../services/patientService'
@@ -83,6 +83,7 @@ export default function AskChartPage() {
         role: 'assistant',
         text: res.answer,
         sourcesCount: res.sources_count,
+        sourceVisits: res.source_visits || [],
         disclaimer: res.disclaimer,
       }
 
@@ -200,6 +201,20 @@ export default function AskChartPage() {
                       </span>
                     </div>
                     <div className="whitespace-pre-wrap leading-relaxed">{msg.text}</div>
+                    {msg.sourceVisits?.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-slate-500">Sources:</span>
+                        {msg.sourceVisits.map((sv) => (
+                          <span
+                            key={sv.visit_id}
+                            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200"
+                          >
+                            <Calendar className="h-3 w-3 text-teal-700" />
+                            {sv.visit_date || sv.visit_id}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {msg.disclaimer && (
                       <p className="mt-3 border-t border-slate-200/70 pt-2 text-[11px] text-slate-500">
                         {msg.disclaimer}

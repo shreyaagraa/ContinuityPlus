@@ -4,13 +4,16 @@ import {
   ArrowRight,
   CalendarClock,
   ClipboardPlus,
+  Database,
   FileText,
   MessageSquareText,
+  Trash2,
   UserPlus,
   Users,
   AlertCircle,
 } from 'lucide-react'
 import { extractApiError } from '../services/api'
+import { loadDemoData, resetDemoData } from '../services/demoService'
 import { getPatients } from '../services/patientService'
 import { getPatientVisits } from '../services/visitService'
 import BackendErrorBanner from '../components/BackendErrorBanner'
@@ -21,6 +24,8 @@ export default function DashboardPage() {
   const [visits, setVisits] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [demoLoading, setDemoLoading] = useState(false)
+  const [demoBanner, setDemoBanner] = useState('')
 
   const fetchDashboard = useCallback(async () => {
     try {
@@ -62,6 +67,38 @@ export default function DashboardPage() {
     fetchDashboard()
   }, [fetchDashboard])
 
+  const handleLoadDemo = async () => {
+    setDemoLoading(true)
+    setDemoBanner('')
+    try {
+      const res = await loadDemoData()
+      setDemoBanner(res.message)
+      await fetchDashboard()
+    } catch (err) {
+      setError(extractApiError(err).message)
+    } finally {
+      setDemoLoading(false)
+    }
+  }
+
+  const handleResetDemo = async () => {
+    setDemoLoading(true)
+    setDemoBanner('')
+    try {
+      const res = await resetDemoData()
+      setDemoBanner(res.message)
+      await fetchDashboard()
+    } catch (err) {
+      setError(extractApiError(err).message)
+    } finally {
+      setDemoLoading(false)
+    }
+  }
+
+  const hasDemoData = patients.some((p) =>
+    ['P001', 'P002', 'P003', 'P004', 'P005', 'P006'].includes(p.patient_id)
+  )
+
   const pendingFollowUpsCount = visits.reduce(
     (sum, v) => sum + (Array.isArray(v.missing_information) ? v.missing_information.length : 0),
     0
@@ -82,6 +119,27 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          {!hasDemoData ? (
+            <button
+              type="button"
+              onClick={handleLoadDemo}
+              disabled={demoLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 shadow-2xs transition hover:bg-teal-100 disabled:opacity-50"
+            >
+              <Database className="h-4 w-4 text-teal-700" />
+              {demoLoading ? 'Loading...' : 'Load Demo Data'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              disabled={demoLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4 text-slate-500" />
+              {demoLoading ? 'Resetting...' : 'Reset Demo Data'}
+            </button>
+          )}
           <Link
             to="/patients?register=1"
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
@@ -100,6 +158,12 @@ export default function DashboardPage() {
       </div>
 
       <BackendErrorBanner message={error} onRetry={loadDashboard} retrying={loading} />
+
+      {demoBanner && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          {demoBanner}
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -133,7 +197,10 @@ export default function DashboardPage() {
           <p className="mt-1 text-xs text-slate-500">Retained in Hindsight memory</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <Link
+          to="/follow-ups"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs transition hover:border-amber-300 hover:bg-amber-50/30"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Pending Follow-ups
@@ -146,7 +213,7 @@ export default function DashboardPage() {
             {loading ? '—' : pendingFollowUpsCount}
           </p>
           <p className="mt-1 text-xs text-slate-500">Explicitly flagged missing/pending items</p>
-        </div>
+        </Link>
       </div>
 
       {/* Main Content Grid */}

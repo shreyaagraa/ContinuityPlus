@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Activity,
+  ClipboardList,
   ClipboardPlus,
   FileText,
   LayoutDashboard,
@@ -20,10 +21,11 @@ const NAV_ITEMS = [
   { to: '/visits/new', label: 'Record Visit', icon: ClipboardPlus },
   { to: '/briefs', label: 'Pre-Visit Brief', icon: FileText },
   { to: '/chat', label: 'Ask the Chart', icon: MessageSquareText },
+  { to: '/follow-ups', label: 'Follow-ups', icon: ClipboardList },
 ]
 
 export default function Layout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 1024)
   const [health, setHealth] = useState({ status: 'checking', detail: '' })
 
   const fetchHealth = useCallback(async () => {
@@ -56,8 +58,8 @@ export default function Layout() {
     }`
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      {/* Mobile backdrop */}
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Backdrop for mobile when sidebar is open */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-[1px] lg:hidden"
@@ -65,13 +67,13 @@ export default function Layout() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar — always fixed, never scrolls with the page */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-200 bg-white transition-transform duration-200 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white shadow-xs">
               <Activity className="h-5 w-5" />
@@ -88,14 +90,14 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
+            className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
             aria-label="Close navigation"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-4" aria-label="Primary navigation">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
             return (
@@ -104,7 +106,6 @@ export default function Layout() {
                 to={item.to}
                 end={item.end}
                 className={navLinkClass}
-                onClick={() => setSidebarOpen(false)}
               >
                 <Icon className="h-4.5 w-4.5 shrink-0" />
                 <span>{item.label}</span>
@@ -113,7 +114,7 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="border-t border-slate-200 p-4">
+        <div className="shrink-0 border-t border-slate-200 p-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-600">
@@ -155,29 +156,27 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Main Content — shifts right when sidebar is open on desktop */}
+      <div
+        className={`flex min-h-screen flex-col transition-[margin] duration-200 ${
+          sidebarOpen ? 'lg:ml-68' : 'ml-0'
+        }`}
+      >
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="lg:hidden">
-              <span className="text-sm font-bold text-slate-900">ContinuityPlus</span>
-              <span className="ml-2 hidden text-xs text-slate-500 sm:inline">
-                Every visit remembers.
-              </span>
-            </div>
-            <div className="hidden lg:block">
-              <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                Patient Continuity Agent
-              </p>
-            </div>
+            {!sidebarOpen && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
+                aria-label="Open navigation"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+            )}
+            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Patient Continuity Agent
+            </p>
           </div>
           <SafetyNotice compact />
         </header>

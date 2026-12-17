@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import AskChartPage from './pages/AskChartPage'
 import DashboardPage from './pages/DashboardPage'
+import FollowUpsPage from './pages/FollowUpsPage'
 import PatientDirectoryPage from './pages/PatientDirectoryPage'
 import PatientProfilePage from './pages/PatientProfilePage'
 import PreVisitBriefPage from './pages/PreVisitBriefPage'
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/visits/new" element={<RecordVisitPage />} />
           <Route path="/briefs" element={<PreVisitBriefPage />} />
           <Route path="/chat" element={<AskChartPage />} />
+          <Route path="/follow-ups" element={<FollowUpsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
