@@ -76,7 +76,7 @@ async def create_visit(payload: VisitCreate) -> VisitResponse:
     return VisitResponse(
         visit=record,
         hindsight_retained=bool(retain_result.success),
-        message=f"Visit '{record.visit_id}' for patient '{record.patient_id}' retained in Hindsight.",
+        message=f"Visit saved for patient {record.patient_id}.",
     )
 
 

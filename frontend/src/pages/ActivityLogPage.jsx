@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ScrollText, Trash2, X } from 'lucide-react'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { formatDateTime } from '../utils/relativeTime'
 
 const TYPE_LABELS = {
   demo_loaded: 'Demo',
@@ -29,14 +30,7 @@ const TYPE_COLORS = {
 }
 
 function formatTimestamp(iso) {
-  const d = new Date(iso)
-  return d.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+  return formatDateTime(iso, { seconds: true })
 }
 
 function formatDetailKey(key) {
@@ -120,18 +114,20 @@ export default function ActivityLogPage() {
                   key={log.id}
                   type="button"
                   onClick={() => hasDetails && setSelectedLog(log)}
-                  className={`flex w-full items-center gap-3 px-5 py-3 text-left transition ${
+                  className={`flex w-full items-start gap-3 px-5 py-3 text-left transition sm:items-center ${
                     hasDetails ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5' : 'cursor-default'
                   }`}
                 >
-                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${typeColor}`}>
+                  <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:mt-0 ${typeColor}`}>
                     {typeLabel}
                   </span>
-                  <span className="flex-1 text-sm text-slate-800 dark:text-slate-200">
-                    {log.message}
-                  </span>
-                  <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
-                    {formatTimestamp(log.timestamp)}
+                  <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                    <span className="block text-sm text-slate-800 sm:flex-1 dark:text-slate-200">
+                      {log.message}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-400 sm:mt-0 sm:shrink-0 dark:text-slate-500">
+                      {formatTimestamp(log.timestamp)}
+                    </span>
                   </span>
                   {hasDetails && (
                     <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">

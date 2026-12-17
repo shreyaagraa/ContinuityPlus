@@ -5,6 +5,8 @@ import { extractApiError } from '../services/api'
 import { askChart } from '../services/chatService'
 import { getPatients } from '../services/patientService'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { labelFromList } from '../utils/patientLabel'
+import { formatDate } from '../utils/relativeTime'
 import BackendErrorBanner from '../components/BackendErrorBanner'
 import MarkdownText from '../components/MarkdownText'
 import PatientSelector from '../components/PatientSelector'
@@ -21,11 +23,13 @@ export default function AskChartPage() {
   const [searchParams] = useSearchParams()
   const [patients, setPatients] = useState([])
   const [loadingPatients, setLoadingPatients] = useState(true)
+  const [patientsError, setPatientsError] = useState('')
   const [patientId, setPatientId] = useState(searchParams.get('patientId') || '')
 
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
+  const [failedQuestion, setFailedQuestion] = useState('')
   const [historyByPatient, setHistoryByPatient] = useState({})
   const messagesEndRef = useRef(null)
   const { addLog } = useActivityLog()
@@ -34,8 +38,9 @@ export default function AskChartPage() {
     try {
       const data = await getPatients()
       setPatients(data?.patients || [])
+      setPatientsError('')
     } catch (err) {
-      setError(extractApiError(err).message)
+      setPatientsError(extractApiError(err).message)
     } finally {
       setLoadingPatients(false)
     }
@@ -43,6 +48,7 @@ export default function AskChartPage() {
 
   const loadPatients = () => {
     setLoadingPatients(true)
+    setPatientsError('')
     fetchPatients()
   }
 
@@ -51,10 +57,13 @@ export default function AskChartPage() {
   }, [fetchPatients])
 
   const currentMessages = historyByPatient[patientId.trim()] || []
+  const currentLabel = labelFromList(patients, patientId.trim())
 
+  // Only follow the conversation once it has messages; scrolling on page load would jump past the controls.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [currentMessages.length])
+    if (currentMessages.length === 0 && !asking) return
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [currentMessages.length, asking])
 
   const submitQuestion = async (promptText) => {
     const trimmedPatient = patientId.trim()
@@ -67,6 +76,7 @@ export default function AskChartPage() {
 
     setAsking(true)
     setError('')
+    setFailedQuestion('')
     setQuestion('')
 
     const userEntry = {
@@ -99,15 +109,20 @@ export default function AskChartPage() {
         ...prev,
         [trimmedPatient]: [...(prev[trimmedPatient] || []), assistantEntry],
       }))
-      const patientName = patients.find((p) => p.patient_id === trimmedPatient)?.full_name
-      addLog(`Chart question asked for ${trimmedPatient}${patientName ? ` (${patientName})` : ''}`, 'chat_asked', {
+      const label = labelFromList(patients, trimmedPatient)
+      addLog(`Chart question asked for ${label}`, 'chat_asked', {
         action: 'Ask the Chart',
-        patient: `${trimmedPatient}${patientName ? ` (${patientName})` : ''}`,
+        patient: label,
         question: trimmedQuestion,
         recordsUsed: res.sources_count,
         answer: res.answer?.slice(0, 200) + (res.answer?.length > 200 ? '...' : ''),
       })
     } catch (err) {
+      setHistoryByPatient((prev) => ({
+        ...prev,
+        [trimmedPatient]: (prev[trimmedPatient] || []).filter((m) => m.id !== userEntry.id),
+      }))
+      setFailedQuestion(trimmedQuestion)
       setError(extractApiError(err).message)
     } finally {
       setAsking(false)
@@ -127,7 +142,7 @@ export default function AskChartPage() {
             Ask the Chart
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Query a single synthetic patient&rsquo;s documented history. Answers are strictly grounded in Hindsight memories.
+            Query a single synthetic patient&rsquo;s documented history. Answers come only from what was documented.
           </p>
         </div>
         {patientId && (
@@ -136,12 +151,17 @@ export default function AskChartPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
           >
             <FileText className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-            Pre-Visit Brief ({patientId})
+            Generate Brief
           </Link>
         )}
       </div>
 
-      <BackendErrorBanner message={error} onRetry={loadPatients} retrying={loadingPatients} />
+      <BackendErrorBanner message={patientsError} onRetry={loadPatients} retrying={loadingPatients} />
+      <BackendErrorBanner
+        message={error}
+        onRetry={failedQuestion ? () => submitQuestion(failedQuestion) : undefined}
+        retrying={asking}
+      />
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-gray-900">
         <PatientSelector
@@ -150,6 +170,7 @@ export default function AskChartPage() {
           onChange={(id) => {
             setPatientId(id)
             setError('')
+            setFailedQuestion('')
           }}
           loading={loadingPatients}
         />
@@ -166,7 +187,7 @@ export default function AskChartPage() {
             type="button"
             disabled={asking || !patientId.trim()}
             onClick={() => submitQuestion(q)}
-            className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-teal-300 hover:bg-teal-50/60 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-600 dark:hover:bg-teal-900/30"
+            className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-teal-300 hover:bg-teal-50/60 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-500/30 dark:hover:bg-teal-500/10"
           >
             {q}
           </button>
@@ -190,7 +211,7 @@ export default function AskChartPage() {
             <div className="py-14 text-center">
               <MessageSquareText className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
               <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Chart Q&amp;A ready for Patient {patientId}
+                Ready to answer questions about {currentLabel}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Ask a question below or use a quick question above. Unrecorded details will be reported as &ldquo;Not documented&rdquo;.
@@ -209,9 +230,9 @@ export default function AskChartPage() {
                   <div className="max-w-3xl rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        ContinuityPlus Chart Response ({patientId})
+                        Chart answer · {currentLabel}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-slate-300 dark:ring-slate-600">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-slate-300 dark:ring-white/10">
                         <Database className="h-3 w-3 text-teal-700 dark:text-teal-400" />
                         {msg.sourcesCount} {msg.sourcesCount === 1 ? 'record' : 'records'} used
                       </span>
@@ -223,10 +244,10 @@ export default function AskChartPage() {
                         {msg.sourceVisits.map((sv) => (
                           <span
                             key={sv.visit_id}
-                            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-slate-300 dark:ring-slate-600"
+                            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-slate-300 dark:ring-white/10"
                           >
                             <Calendar className="h-3 w-3 text-teal-700 dark:text-teal-400" />
-                            {sv.visit_date || sv.visit_id}
+                            {formatDate(sv.visit_date) || sv.visit_id}
                           </span>
                         ))}
                       </div>
@@ -263,10 +284,10 @@ export default function AskChartPage() {
             disabled={asking || !patientId.trim()}
             placeholder={
               patientId.trim()
-                ? `Ask about documented history for ${patientId}...`
-                : 'Select a patient ID first...'
+                ? `Ask about ${currentLabel}'s documented history...`
+                : 'Select a patient first...'
             }
-            className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:disabled:bg-slate-800"
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white dark:disabled:opacity-60"
           />
           <button
             type="submit"

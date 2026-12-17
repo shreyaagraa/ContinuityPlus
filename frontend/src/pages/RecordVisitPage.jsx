@@ -5,6 +5,8 @@ import { extractApiError } from '../services/api'
 import { getPatients } from '../services/patientService'
 import { createVisit } from '../services/visitService'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { labelFromList } from '../utils/patientLabel'
+import { isoDate } from '../utils/relativeTime'
 import BackendErrorBanner from '../components/BackendErrorBanner'
 import PatientSelector from '../components/PatientSelector'
 import SafetyNotice from '../components/SafetyNotice'
@@ -16,10 +18,6 @@ function parseCsvList(raw) {
     .filter(Boolean)
 }
 
-function getTodayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
 export default function RecordVisitPage() {
   const [searchParams] = useSearchParams()
   const initialPatientId = searchParams.get('patientId') || ''
@@ -29,7 +27,7 @@ export default function RecordVisitPage() {
   const [patientsError, setPatientsError] = useState('')
 
   const [patientId, setPatientId] = useState(initialPatientId)
-  const [visitDate, setVisitDate] = useState(getTodayIso())
+  const [visitDate, setVisitDate] = useState(() => isoDate(new Date()))
   const [visitType, setVisitType] = useState('follow-up')
   const [chiefComplaint, setChiefComplaint] = useState('')
   const [subjectiveNotes, setSubjectiveNotes] = useState('')
@@ -103,10 +101,10 @@ export default function RecordVisitPage() {
 
       const res = await createVisit(payload)
       setSavedResponse(res)
-      const patientName = patients.find((p) => p.patient_id === patientId.trim())?.full_name
-      addLog(`Visit recorded for ${patientId.trim()}${patientName ? ` (${patientName})` : ''} — ${chiefComplaint.trim()}`, 'visit_recorded', {
+      const label = labelFromList(patients, patientId.trim())
+      addLog(`Visit recorded for ${label} — ${chiefComplaint.trim()}`, 'visit_recorded', {
         action: 'Record Visit',
-        patient: `${patientId.trim()}${patientName ? ` (${patientName})` : ''}`,
+        patient: label,
         complaint: chiefComplaint.trim(),
         type: visitType,
         plan: documentedPlan.trim() || 'None documented',
@@ -134,9 +132,9 @@ export default function RecordVisitPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Record Clinical Visit</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Record Visit</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Document synthetic visit observations and retain them in Hindsight patient memory.
+          Document a synthetic visit and add it to the patient&rsquo;s history.
         </p>
       </div>
 
@@ -160,8 +158,8 @@ export default function RecordVisitPage() {
         />
         {patientId && (
           <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-400">
-            Recording visit for synthetic patient:{' '}
-            <strong className="font-semibold text-teal-800 dark:text-teal-400">{patientId}</strong>
+            Recording visit for{' '}
+            <strong className="font-semibold text-teal-800 dark:text-teal-400">{labelFromList(patients, patientId)}</strong>
           </p>
         )}
       </div>
@@ -179,21 +177,22 @@ export default function RecordVisitPage() {
             <div className="flex-1">
               <p className="font-semibold">{savedResponse.message}</p>
               <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
-                Visit ID: {savedResponse.visit?.visit_id} &bull; Hindsight retained:{' '}
-                {savedResponse.hindsight_retained ? 'Yes' : 'No'}
+                Visit ID: {savedResponse.visit?.visit_id}
+                {!savedResponse.hindsight_retained &&
+                  ' • Saved for this session only: it could not be added to patient memory, so briefs and chart answers may not include it.'}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   to={`/patients/${encodeURIComponent(savedResponse.visit?.patient_id || patientId)}`}
                   className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-600 dark:bg-gray-900 dark:text-emerald-300 dark:hover:bg-white/10"
                 >
-                  View Patient Timeline
+                  Open Profile
                 </Link>
                 <Link
                   to={`/briefs?patientId=${encodeURIComponent(savedResponse.visit?.patient_id || patientId)}`}
                   className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                 >
-                  Generate Pre-Visit Brief
+                  Generate Brief
                 </Link>
               </div>
             </div>
@@ -275,7 +274,7 @@ export default function RecordVisitPage() {
             className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             <ClipboardPlus className="h-4 w-4" />
-            {submitting ? 'Retaining Visit in Hindsight...' : 'Save Visit & Retain Memory'}
+            {submitting ? 'Saving visit...' : 'Save Visit'}
           </button>
         </div>
       </form>

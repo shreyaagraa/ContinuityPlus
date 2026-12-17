@@ -1,4 +1,5 @@
 // Visit comparison logic. Reports only documented differences — never clinical interpretation.
+import { formatDate, parseDate } from './relativeTime.js'
 
 const STOPWORDS = new Set([
   'a', 'an', 'the', 'of', 'in', 'on', 'for', 'to', 'and', 'or', 'with', 'at', 'by', 'from',
@@ -217,16 +218,11 @@ function compareMeasurements(earlier, later) {
 // ── Dates ──
 
 export function visitDate(visit) {
-  const raw = visit.visit_date
-  if (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-    const [y, m, d] = raw.split('-').map(Number)
-    return new Date(y, m - 1, d)
-  }
-  return new Date(raw || visit.recorded_at)
+  return parseDate(visit.visit_date || visit.recorded_at)
 }
 
 export function formatVisitDate(visit) {
-  return visitDate(visit).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return formatDate(visit.visit_date || visit.recorded_at)
 }
 
 export function sortVisits(visits) {

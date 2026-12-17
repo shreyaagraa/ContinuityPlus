@@ -14,6 +14,8 @@ import { extractApiError } from '../services/api'
 import { generateBrief } from '../services/briefService'
 import { getPatients } from '../services/patientService'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { labelFromList } from '../utils/patientLabel'
+import { formatDateTime } from '../utils/relativeTime'
 import BackendErrorBanner from '../components/BackendErrorBanner'
 import PatientSelector from '../components/PatientSelector'
 import SafetyNotice from '../components/SafetyNotice'
@@ -22,6 +24,7 @@ export default function PreVisitBriefPage() {
   const [searchParams] = useSearchParams()
   const [patients, setPatients] = useState([])
   const [loadingPatients, setLoadingPatients] = useState(true)
+  const [patientsError, setPatientsError] = useState('')
   const [patientId, setPatientId] = useState(searchParams.get('patientId') || '')
   const [focus, setFocus] = useState('pre-visit summary')
 
@@ -34,12 +37,19 @@ export default function PreVisitBriefPage() {
     try {
       const data = await getPatients()
       setPatients(data?.patients || [])
+      setPatientsError('')
     } catch (err) {
-      setError(extractApiError(err).message)
+      setPatientsError(extractApiError(err).message)
     } finally {
       setLoadingPatients(false)
     }
   }, [])
+
+  const loadPatients = () => {
+    setLoadingPatients(true)
+    setPatientsError('')
+    fetchPatients()
+  }
 
   useEffect(() => {
     fetchPatients()
@@ -60,10 +70,10 @@ export default function PreVisitBriefPage() {
         focus: focus.trim() || null,
       })
       setBrief(data)
-      const patientName = patients.find((p) => p.patient_id === patientId.trim())?.full_name
-      addLog(`Brief generated for ${patientId.trim()}${patientName ? ` (${patientName})` : ''}`, 'brief_generated', {
-        action: 'Generate Pre-Visit Brief',
-        patient: `${patientId.trim()}${patientName ? ` (${patientName})` : ''}`,
+      const label = labelFromList(patients, patientId.trim())
+      addLog(`Brief generated for ${label}`, 'brief_generated', {
+        action: 'Generate Brief',
+        patient: label,
         recordsUsed: data.sources_count,
         factsFound: data.documented_facts?.length || 0,
         missingItems: data.missing_information?.length || 0,
@@ -80,7 +90,7 @@ export default function PreVisitBriefPage() {
       <div className="flex flex-col gap-3 print:hidden sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Pre-Visit Continuity Brief
+            Pre-Visit Brief
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Synthesize documented patient history and pending follow-ups in 30 seconds before the visit.
@@ -103,13 +113,18 @@ export default function PreVisitBriefPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
             >
               <MessageSquareText className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-              Ask Chart ({patientId})
+              Ask the Chart
             </Link>
           )}
         </div>
       </div>
 
-      <BackendErrorBanner message={error} onRetry={handleGenerate} retrying={generating} />
+      <BackendErrorBanner message={patientsError} onRetry={loadPatients} retrying={loadingPatients} />
+      <BackendErrorBanner
+        message={error}
+        onRetry={patientId.trim() ? () => handleGenerate() : undefined}
+        retrying={generating}
+      />
 
       {/* Controls Card */}
       <form
@@ -146,7 +161,7 @@ export default function PreVisitBriefPage() {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             <Sparkles className={`h-4 w-4 ${generating ? 'animate-pulse' : ''}`} />
-            {generating ? 'Generating Brief...' : 'Generate Pre-Visit Brief'}
+            {generating ? 'Generating brief...' : 'Generate Brief'}
           </button>
         </div>
       </form>
@@ -156,7 +171,7 @@ export default function PreVisitBriefPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-2xs dark:border-white/10 dark:bg-gray-900">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-teal-700 border-t-transparent dark:border-teal-400" />
           <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
-            Generating pre-visit brief for {patientId}...
+            Generating brief for {labelFromList(patients, patientId.trim())}...
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Separating documented facts from missing or pending information.
@@ -171,7 +186,7 @@ export default function PreVisitBriefPage() {
             No brief generated yet
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Select a synthetic patient (such as P001) and click &ldquo;Generate Pre-Visit Brief&rdquo;.
+            Select a synthetic patient (such as P001) and click &ldquo;Generate Brief&rdquo;.
           </p>
         </div>
       )}
@@ -185,7 +200,7 @@ export default function PreVisitBriefPage() {
               {patients.find((p) => p.patient_id === brief.patient_id)?.full_name || brief.patient_id}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              {brief.patient_id} &nbsp;·&nbsp; {new Date(brief.generated_at).toLocaleString()} &nbsp;·&nbsp; {brief.sources_count} records used
+              {brief.patient_id} &nbsp;·&nbsp; {formatDateTime(brief.generated_at)} &nbsp;·&nbsp; {brief.sources_count} records used
             </p>
             <hr className="mt-3 border-slate-300" />
           </div>
@@ -194,7 +209,7 @@ export default function PreVisitBriefPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-white/10">
               <div className="flex items-center gap-2.5">
                 <span className="rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30">
-                  Patient {brief.patient_id}
+                  {labelFromList(patients, brief.patient_id)}
                 </span>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Clinical Continuity Briefing
@@ -207,7 +222,7 @@ export default function PreVisitBriefPage() {
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" />
-                  {new Date(brief.generated_at).toLocaleString()}
+                  {formatDateTime(brief.generated_at)}
                 </span>
               </div>
             </div>
@@ -223,7 +238,7 @@ export default function PreVisitBriefPage() {
           {/* Documented vs Missing Comparison */}
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="rounded-xl border border-emerald-200 bg-white p-5 shadow-2xs dark:border-emerald-500/30 dark:bg-gray-900">
-              <div className="flex items-center gap-2 border-b border-emerald-100 pb-3 dark:border-emerald-800">
+              <div className="flex items-center gap-2 border-b border-emerald-100 pb-3 dark:border-emerald-500/20">
                 <CheckCircle2 className="h-4.5 w-4.5 text-emerald-700 dark:text-emerald-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Documented Facts (Complaints, Medications &amp; Family Concerns)
@@ -234,7 +249,7 @@ export default function PreVisitBriefPage() {
                   {brief.documented_facts.map((fact, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2 rounded-lg bg-emerald-50/50 px-3 py-2 text-sm text-slate-800 dark:bg-emerald-900/20 dark:text-slate-200"
+                      className="flex items-start gap-2 rounded-lg bg-emerald-50/50 px-3 py-2 text-sm text-slate-800 dark:bg-emerald-500/10 dark:text-slate-200"
                     >
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
                       <span>{fact}</span>
@@ -249,7 +264,7 @@ export default function PreVisitBriefPage() {
             </div>
 
             <div className="rounded-xl border border-amber-200 bg-white p-5 shadow-2xs dark:border-amber-500/30 dark:bg-gray-900">
-              <div className="flex items-center gap-2 border-b border-amber-100 pb-3 dark:border-amber-800">
+              <div className="flex items-center gap-2 border-b border-amber-100 pb-3 dark:border-amber-500/20">
                 <AlertCircle className="h-4.5 w-4.5 text-amber-700 dark:text-amber-400" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Missing Information &amp; Pending Follow-ups
@@ -260,7 +275,7 @@ export default function PreVisitBriefPage() {
                   {brief.missing_information.map((item, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2 rounded-lg bg-amber-50/60 px-3 py-2 text-sm text-amber-950 dark:bg-amber-900/20 dark:text-amber-200"
+                      className="flex items-start gap-2 rounded-lg bg-amber-50/60 px-3 py-2 text-sm text-amber-950 dark:bg-amber-500/10 dark:text-amber-200"
                     >
                       <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400" />
                       <span>{item}</span>

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app.routes.followups import _STATUS_OVERRIDES
 from app.routes.patients import _PATIENTS_STORE, _format_patient_memory
 from app.routes.visits import _VISITS_STORE, _format_visit_memory
 from app.schemas.patient import PatientRecord
@@ -347,6 +348,7 @@ async def reset_demo_data() -> DemoResetResponse:
     """Clear all in-memory session data (Hindsight memories are preserved)."""
     _PATIENTS_STORE.clear()
     _VISITS_STORE.clear()
+    _STATUS_OVERRIDES.clear()
     return DemoResetResponse(
-        message="Session data cleared. Hindsight Cloud memories are preserved for briefs and chart Q&A.",
+        message="Session data cleared. Saved patient memory is kept for briefs and chart answers.",
     )

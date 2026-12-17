@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   ChevronDown,
@@ -8,6 +8,7 @@ import {
   Database,
   FileText,
   LayoutDashboard,
+  Loader2,
   Menu,
   MessageSquareText,
   Moon,
@@ -21,9 +22,11 @@ import {
   X,
 } from 'lucide-react'
 import { checkHealth, extractApiError } from '../services/api'
-import { loadDemoData, resetDemoData } from '../services/demoService'
+import { loadDemoData, notifyDataChanged, resetDemoData } from '../services/demoService'
+import { getPatients } from '../services/patientService'
 import { useActivityLog } from '../contexts/ActivityLogContext'
 import { useTheme } from '../contexts/ThemeContext'
+import { patientLabel } from '../utils/patientLabel'
 import Breadcrumbs from './Breadcrumbs'
 import SafetyNotice from './SafetyNotice'
 
@@ -43,10 +46,19 @@ export default function Layout() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
-  const [demoLoading, setDemoLoading] = useState(false)
-  const [demoBanner, setDemoBanner] = useState('')
+  const [demoProgress, setDemoProgress] = useState(null)
+  const [demoBanner, setDemoBanner] = useState(null)
+  const progressTimer = useRef(null)
+  const hideTimer = useRef(null)
+  const demoLoading = demoProgress?.status === 'loading'
 
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  // On phones/tablets the sidebar overlays the page, so close it once the user has navigated.
+  useEffect(() => {
+    if (window.innerWidth < 1024) setSidebarOpen(false)
+  }, [pathname])
   const { theme, setTheme } = useTheme()
   const { addLog } = useActivityLog()
   const [showShortcuts, setShowShortcuts] = useState(false)
@@ -80,7 +92,7 @@ export default function Layout() {
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
       const shortcuts = {
-        '/': () => { e.preventDefault(); navigate('/chat') },
+        '/': () => { e.preventDefault(); navigate('/patients', { state: { focusSearch: Date.now() } }) },
         'n': () => navigate('/visits/new'),
         'b': () => navigate('/briefs'),
         'c': () => navigate('/chat'),
@@ -93,22 +105,66 @@ export default function Layout() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [navigate])
 
+  useEffect(
+    () => () => {
+      clearInterval(progressTimer.current)
+      clearTimeout(hideTimer.current)
+    },
+    []
+  )
+
+  const finishProgress = (status) => {
+    clearInterval(progressTimer.current)
+    setDemoProgress((prev) => ({ ...prev, status, value: status === 'done' ? 100 : prev.value }))
+    hideTimer.current = setTimeout(() => setDemoProgress(null), status === 'done' ? 1500 : 3000)
+  }
+
   const handleLoadDemo = async () => {
-    setDemoLoading(true)
-    setDemoBanner('')
+    clearTimeout(hideTimer.current)
+    setDemoBanner(null)
+    const startedAt = Date.now()
+    setDemoProgress({ value: 2, seconds: 0, status: 'loading' })
+    // The server gives no progress events, so the bar eases toward 90% and only completes on the real response.
+    progressTimer.current = setInterval(() => {
+      const elapsed = Date.now() - startedAt
+      setDemoProgress((prev) =>
+        prev?.status === 'loading'
+          ? { ...prev, value: Math.max(2, 90 * (1 - Math.exp(-elapsed / 6000))), seconds: Math.floor(elapsed / 1000) }
+          : prev
+      )
+    }, 200)
+
     try {
       const res = await loadDemoData()
-      setDemoBanner(res.message)
-      addLog('Demo data loaded (6 patients, 13 visits)', 'demo_loaded', {
+      finishProgress('done')
+
+      if (!res.patients_loaded) {
+        setDemoBanner({ tone: 'info', text: res.message })
+        return
+      }
+
+      setDemoBanner(
+        res.hindsight_retained
+          ? { tone: 'success', text: res.message }
+          : { tone: 'warning', text: `${res.message} Saving to patient memory failed, so briefs and chart answers may be incomplete.` }
+      )
+      notifyDataChanged()
+
+      const patientList = await getPatients()
+        .then((data) => data?.patients || [])
+        .catch(() => [])
+      addLog(`Demo data loaded (${res.patients_loaded} patients, ${res.visits_loaded} visits)`, 'demo_loaded', {
         action: 'Load Demo Data',
-        patients: 'P001 (Ramesh Kumar), P002 (Priya Sharma), P003 (Anand Reddy), P004 (Meena Iyer), P005 (Suresh Nair), P006 (Kavitha Joshi)',
-        visits: '13 clinical visits across all patients',
+        patients: patientList.length
+          ? patientList.map((p) => patientLabel(p.patient_id, p.full_name)).join(', ')
+          : `${res.patients_loaded} synthetic patients`,
+        visits: `${res.visits_loaded} clinical visits across all patients`,
+        hindsightMemory: res.hindsight_retained ? 'Saved' : 'Failed to save',
         result: res.message,
       })
-    } catch {
-      setDemoBanner('Failed to load demo data.')
-    } finally {
-      setDemoLoading(false)
+    } catch (err) {
+      finishProgress('error')
+      setDemoBanner({ tone: 'error', text: `Failed to load demo data. ${extractApiError(err).message}` })
     }
   }
 
@@ -121,7 +177,9 @@ export default function Layout() {
         result: 'All in-memory patient and visit data cleared',
       })
       setConfirmReset(false)
-      setDemoBanner('Demo data cleared.')
+      setDemoProgress(null)
+      setDemoBanner({ tone: 'info', text: 'Demo data cleared.' })
+      notifyDataChanged()
     } catch {
       // silent
     } finally {
@@ -281,21 +339,68 @@ export default function Layout() {
                   Demo Data
                 </p>
 
-                {demoBanner && (
-                  <p className="rounded-md bg-teal-50 px-3 py-1.5 text-[11px] font-medium text-teal-800 dark:bg-teal-500/10 dark:text-teal-300">
-                    {demoBanner}
-                  </p>
-                )}
-
                 <button
                   type="button"
                   onClick={handleLoadDemo}
                   disabled={demoLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-100 disabled:opacity-50 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-100 disabled:cursor-wait disabled:opacity-70 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
                 >
-                  <Database className="h-3.5 w-3.5" />
-                  {demoLoading ? 'Loading...' : 'Load Demo Data'}
+                  {demoLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Database className="h-3.5 w-3.5" />
+                  )}
+                  {demoLoading ? 'Loading demo data...' : 'Load Demo Data'}
                 </button>
+
+                {demoProgress && (
+                  <div
+                    role="progressbar"
+                    aria-label="Loading demo data"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(demoProgress.value)}
+                  >
+                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                      <div
+                        className={`h-full rounded-full transition-[width,background-color] duration-300 ease-out ${
+                          demoProgress.status === 'error'
+                            ? 'bg-rose-500'
+                            : demoProgress.status === 'done'
+                              ? 'bg-emerald-500'
+                              : 'bg-teal-600 dark:bg-teal-500'
+                        }`}
+                        style={{ width: `${demoProgress.value}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                      <span>
+                        {demoProgress.status === 'loading'
+                          ? 'Saving patients & visits to memory...'
+                          : demoProgress.status === 'done'
+                            ? 'Done'
+                            : 'Stopped'}
+                      </span>
+                      <span className="tabular-nums">{demoProgress.seconds}s</span>
+                    </div>
+                  </div>
+                )}
+
+                {demoBanner && (
+                  <p
+                    role="status"
+                    className={`rounded-md px-3 py-1.5 text-[11px] font-medium leading-relaxed ${
+                      {
+                        success: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300',
+                        warning: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300',
+                        error: 'bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-300',
+                        info: 'bg-slate-100 text-slate-700 dark:bg-white/5 dark:text-slate-300',
+                      }[demoBanner.tone]
+                    }`}
+                  >
+                    {demoBanner.text}
+                  </p>
+                )}
 
                 {!confirmReset ? (
                   <button
@@ -358,7 +463,7 @@ export default function Layout() {
                 <Menu className="h-5 w-5" />
               </button>
             )}
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <p className="hidden text-xs font-medium uppercase tracking-wider text-slate-400 sm:block dark:text-slate-500">
               Patient Continuity Agent
             </p>
           </div>
@@ -386,8 +491,8 @@ export default function Layout() {
           </div>
           <div className="space-y-1.5 text-[11px]">
             {[
-              ['/', 'Ask the Chart'],
-              ['N', 'New Visit'],
+              ['/', 'Search patients'],
+              ['N', 'Record Visit'],
               ['B', 'Pre-Visit Brief'],
               ['C', 'Ask the Chart'],
               ['F', 'Follow-ups'],

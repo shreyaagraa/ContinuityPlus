@@ -19,6 +19,7 @@ import { extractApiError } from '../services/api'
 import { getPatients } from '../services/patientService'
 import { getPatientVisits } from '../services/visitService'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { patientLabel } from '../utils/patientLabel'
 import BackendErrorBanner from '../components/BackendErrorBanner'
 import PatientSelector from '../components/PatientSelector'
 import SafetyNotice from '../components/SafetyNotice'
@@ -441,21 +442,21 @@ export default function VisitComparisonPage() {
   const result = useMemo(() => (earlier && later ? compareVisits(earlier, later) : null), [earlier, later])
 
   const patient = patients.find((p) => p.patient_id === patientId)
-  const patientLabel = patient ? `${patientId} (${patient.full_name})` : patientId
+  const label = patientLabel(patientId, patient?.full_name)
 
   useEffect(() => {
     if (!result || !earlier || !later || loadingPatients) return
     const key = `${earlier.visit_id}|${later.visit_id}`
     if (lastLogged.current === key) return
     lastLogged.current = key
-    addLog(`Visits compared for ${patientLabel}`, 'visits_compared', {
+    addLog(`Visits compared for ${label}`, 'visits_compared', {
       action: 'Compare Visits',
-      patient: patientLabel,
+      patient: label,
       earlierVisit: `Visit ${earlierIdx + 1} · ${formatVisitDate(earlier)}`,
       laterVisit: `Visit ${laterIdx + 1} · ${formatVisitDate(later)}`,
       differencesFound: result.totalDifferences,
     })
-  }, [result, earlier, later, earlierIdx, laterIdx, patientLabel, loadingPatients, addLog])
+  }, [result, earlier, later, earlierIdx, laterIdx, label, loadingPatients, addLog])
 
   const selectPair = useCallback(
     (a, b) => setSearchParams({ patientId, a: visits[a].visit_id, b: visits[b].visit_id }, { replace: true }),

@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, CircleDashed, MinusCircle } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { AlertCircle, CheckCircle2, CircleDashed, MinusCircle, Search, X } from 'lucide-react'
 import { extractApiError } from '../services/api'
 import { getFollowUps, updateFollowUpStatus } from '../services/followupService'
+import { DATA_CHANGED_EVENT } from '../services/demoService'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { patientLabel } from '../utils/patientLabel'
+import { formatDate, isoDate, timeAgo } from '../utils/relativeTime'
 import BackendErrorBanner from '../components/BackendErrorBanner'
+import PatientAvatar from '../components/PatientAvatar'
 import SafetyNotice from '../components/SafetyNotice'
 
 const FILTERS = [
@@ -18,17 +22,17 @@ const STATUS_CONFIG = {
   pending: {
     label: 'Pending',
     icon: CircleDashed,
-    badge: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-700',
+    badge: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30',
   },
   completed: {
     label: 'Completed',
     icon: CheckCircle2,
-    badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-700',
+    badge: 'bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30',
   },
   not_applicable: {
     label: 'Not Applicable',
     icon: MinusCircle,
-    badge: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-400 dark:ring-slate-600',
+    badge: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-400 dark:ring-white/10',
   },
 }
 
@@ -37,6 +41,8 @@ export default function FollowUpsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('all')
+  const [searchParams] = useSearchParams()
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '')
   const [updating, setUpdating] = useState(null)
   const { addLog } = useActivityLog()
 
@@ -60,6 +66,8 @@ export default function FollowUpsPage() {
 
   useEffect(() => {
     fetchItems()
+    window.addEventListener(DATA_CHANGED_EVENT, fetchItems)
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, fetchItems)
   }, [fetchItems])
 
   const handleStatusChange = async (itemId, newStatus) => {
@@ -70,13 +78,13 @@ export default function FollowUpsPage() {
         prev.map((item) => (item.item_id === updated.item_id ? updated : item))
       )
       const item = items.find((i) => i.item_id === itemId)
-      const patientLabel = item?.patient_name ? `${item.patient_id} (${item.patient_name})` : item?.patient_id || 'Unknown'
-      addLog(`Follow-up for ${patientLabel} changed to ${newStatus}`, 'followup_updated', {
+      const label = item ? patientLabel(item.patient_id, item.patient_name) : 'Unknown'
+      addLog(`Follow-up for ${label} changed to ${STATUS_CONFIG[newStatus]?.label || newStatus}`, 'followup_updated', {
         action: 'Update Follow-up Status',
-        patient: patientLabel,
+        patient: label,
         description: item?.description || itemId,
-        previousStatus: item?.status || 'Unknown',
-        newStatus,
+        previousStatus: STATUS_CONFIG[item?.status]?.label || 'Unknown',
+        newStatus: STATUS_CONFIG[newStatus]?.label || newStatus,
       })
     } catch (err) {
       setError(extractApiError(err).message)
@@ -85,7 +93,17 @@ export default function FollowUpsPage() {
     }
   }
 
-  const filtered = filter === 'all' ? items : items.filter((item) => item.status === filter)
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return items.filter((item) => {
+      if (filter !== 'all' && item.status !== filter) return false
+      if (!q) return true
+      return [item.patient_id, item.patient_name, item.description, item.visit_id, STATUS_CONFIG[item.status]?.label]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [items, filter, searchQuery])
 
   const pendingCount = items.filter((i) => i.status === 'pending').length
   const completedCount = items.filter((i) => i.status === 'completed').length
@@ -94,7 +112,7 @@ export default function FollowUpsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Follow-up Management
+          Follow-ups
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Track pending documentation, outstanding follow-ups, and incomplete items across all patients.
@@ -113,7 +131,7 @@ export default function FollowUpsPage() {
             {loading ? '—' : items.length}
           </p>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-2xs dark:border-amber-500/30 dark:bg-amber-900/20">
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-2xs dark:border-amber-500/30 dark:bg-amber-500/10">
           <span className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
             Pending
           </span>
@@ -121,7 +139,7 @@ export default function FollowUpsPage() {
             {loading ? '—' : pendingCount}
           </p>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs dark:border-emerald-500/30 dark:bg-emerald-900/20">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
           <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             Completed
           </span>
@@ -144,7 +162,7 @@ export default function FollowUpsPage() {
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               filter === f.key
                 ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
-                : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/60 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-600 dark:hover:bg-teal-900/30'
+                : 'border border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/60 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-500/30 dark:hover:bg-teal-500/10'
             }`}
           >
             {f.label}
@@ -159,6 +177,33 @@ export default function FollowUpsPage() {
 
       {/* Items List */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-white/10 dark:bg-gray-900">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by patient, item, or visit ID..."
+              aria-label="Search follow-ups"
+              className="w-full rounded-lg border border-slate-300 py-2 pr-9 pl-9 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute top-2 right-2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Showing {filtered.length} of {items.length} items
+          </span>
+        </div>
+
         {loading ? (
           <div className="space-y-3 p-5">
             {[1, 2, 3, 4].map((i) => (
@@ -171,16 +216,20 @@ export default function FollowUpsPage() {
             <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
               {items.length === 0
                 ? 'No follow-up items found'
-                : `No ${filter === 'all' ? '' : filter.replace('_', ' ')} items`}
+                : searchQuery.trim()
+                  ? 'No items match your search'
+                  : `No ${STATUS_CONFIG[filter]?.label.toLowerCase() || ''} items`}
             </p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {items.length === 0
                 ? 'Load demo data or record visits with pending/missing items to see follow-ups here.'
-                : 'Try a different filter.'}
+                : searchQuery.trim()
+                  ? 'Try a different search, or clear it to see all items.'
+                  : 'Try a different filter.'}
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100 dark:divide-slate-700">
+          <div className="divide-y divide-slate-100 dark:divide-white/5">
             {filtered.map((item) => {
               const config = STATUS_CONFIG[item.status] || STATUS_CONFIG.pending
               const StatusIcon = config.icon
@@ -189,23 +238,50 @@ export default function FollowUpsPage() {
                   key={item.item_id}
                   className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        to={`/patients/${encodeURIComponent(item.patient_id)}`}
-                        className="rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal-200/70 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30 dark:hover:bg-teal-500/20"
-                      >
-                        {item.patient_id}
-                      </Link>
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${config.badge}`}>
-                        <StatusIcon className="h-3 w-3" />
-                        {config.label}
-                      </span>
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <PatientAvatar
+                      patientId={item.patient_id}
+                      name={item.patient_name}
+                      size="sm"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/patients/${encodeURIComponent(item.patient_id)}`}
+                          className="rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal-200/70 hover:bg-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30 dark:hover:bg-teal-500/20"
+                        >
+                          {item.patient_id}
+                        </Link>
+                        {item.patient_name && (
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            {item.patient_name}
+                          </span>
+                        )}
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${config.badge}`}>
+                          <StatusIcon className="h-3 w-3" />
+                          {config.label}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm text-slate-800 dark:text-slate-200">{item.description}</p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {item.visit_date ? (
+                          <>
+                            Visit{' '}
+                            <time
+                              dateTime={isoDate(item.visit_date)}
+                              title={formatDate(item.visit_date)}
+                              className="cursor-help"
+                            >
+                              {timeAgo(item.visit_date)}
+                            </time>
+                          </>
+                        ) : (
+                          'Visit date not recorded'
+                        )}{' '}
+                        &middot; {item.visit_id}
+                      </p>
                     </div>
-                    <p className="mt-1.5 text-sm text-slate-800 dark:text-slate-200">{item.description}</p>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Visit: {item.visit_date || 'Date not recorded'} &middot; {item.visit_id}
-                    </p>
                   </div>
                   <div className="shrink-0">
                     <select

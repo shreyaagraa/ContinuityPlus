@@ -1,5 +1,37 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ChevronRight, Home } from 'lucide-react'
+import { getPatient } from '../services/patientService'
+import { patientLabel } from '../utils/patientLabel'
+
+// Names never change (full_name is immutable), so one lookup per patient is enough.
+const nameCache = new Map()
+
+function usePatientName(patientId) {
+  const [name, setName] = useState(() => nameCache.get(patientId) || '')
+
+  useEffect(() => {
+    if (!patientId) return undefined
+    if (nameCache.has(patientId)) {
+      setName(nameCache.get(patientId))
+      return undefined
+    }
+    let cancelled = false
+    setName('')
+    getPatient(patientId)
+      .then((p) => {
+        if (!p?.full_name) return
+        nameCache.set(patientId, p.full_name)
+        if (!cancelled) setName(p.full_name)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [patientId])
+
+  return name
+}
 
 const ROUTE_LABELS = {
   '/': 'Dashboard',
@@ -17,20 +49,23 @@ export default function Breadcrumbs() {
   const params = useParams()
   const path = location.pathname
 
+  const comparePatient = new URLSearchParams(location.search).get('patientId')
+  const crumbPatientId =
+    path === '/visits/compare' ? comparePatient : path.startsWith('/patients') ? params.patientId : null
+  const crumbName = usePatientName(crumbPatientId)
+
   if (path === '/') return null
 
   const segments = []
   segments.push({ label: 'Dashboard', to: '/', icon: Home })
 
-  const comparePatient = new URLSearchParams(location.search).get('patientId')
-
   if (path === '/visits/compare' && comparePatient) {
     segments.push({ label: 'Patient Directory', to: '/patients' })
-    segments.push({ label: `Patient ${comparePatient}`, to: `/patients/${encodeURIComponent(comparePatient)}` })
+    segments.push({ label: patientLabel(comparePatient, crumbName), to: `/patients/${encodeURIComponent(comparePatient)}` })
     segments.push({ label: 'Compare Visits', to: path })
   } else if (path.startsWith('/patients') && params.patientId) {
     segments.push({ label: 'Patient Directory', to: '/patients' })
-    segments.push({ label: `Patient ${params.patientId}`, to: path })
+    segments.push({ label: patientLabel(params.patientId, crumbName), to: path })
   } else if (ROUTE_LABELS[path]) {
     segments.push({ label: ROUTE_LABELS[path], to: path })
   }

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   ClipboardPlus,
   FileText,
@@ -17,9 +18,61 @@ import {
 import { extractApiError } from '../services/api'
 import { getPatient, updatePatient } from '../services/patientService'
 import { getPatientVisits } from '../services/visitService'
+import { getFollowUps } from '../services/followupService'
+import { buildStatusMap, openItems, statusOf, STATUS_LABELS } from '../utils/followUpStatus'
 import { useActivityLog } from '../contexts/ActivityLogContext'
+import { patientLabel } from '../utils/patientLabel'
+import { formatDate, isoDate, parseDate, timeAgo } from '../utils/relativeTime'
 import BackendErrorBanner from '../components/BackendErrorBanner'
+import PatientAvatar from '../components/PatientAvatar'
 import SafetyNotice from '../components/SafetyNotice'
+
+function PendingItems({ visit, statusMap }) {
+  const allResolved = openItems(visit, statusMap).length === 0
+  return (
+    <div
+      className={`mt-2.5 flex items-start gap-1.5 rounded-lg border px-3 py-2 text-xs ${
+        allResolved
+          ? 'border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+          : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200'
+      }`}
+    >
+      {allResolved ? (
+        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+      ) : (
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong>{allResolved ? 'Pending / Missing — all resolved' : 'Pending / Missing'}</strong>
+          <Link
+            to={`/follow-ups?q=${encodeURIComponent(visit.patient_id)}`}
+            className="font-semibold underline-offset-2 opacity-80 hover:underline hover:opacity-100"
+          >
+            Manage in Follow-ups
+          </Link>
+        </div>
+        <ul className="mt-1 space-y-0.5">
+          {visit.missing_information.map((description) => {
+            const status = statusOf(statusMap, visit.visit_id, description)
+            return (
+              <li key={description} className="flex flex-wrap items-baseline gap-x-2">
+                <span className={status === 'pending' ? '' : 'text-slate-500 line-through dark:text-slate-400'}>
+                  {description}
+                </span>
+                {status !== 'pending' && (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                    {STATUS_LABELS[status]}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </div>
+  )
+}
 
 export default function PatientProfilePage() {
   const { patientId } = useParams()
@@ -29,6 +82,7 @@ export default function PatientProfilePage() {
   const [error, setError] = useState('')
   const [notFoundInSession, setNotFoundInSession] = useState(false)
   const [expandedVisits, setExpandedVisits] = useState(new Set())
+  const [statusMap, setStatusMap] = useState(null)
 
   const [editing, setEditing] = useState(false)
   const [editForm, setEditForm] = useState({})
@@ -38,10 +92,12 @@ export default function PatientProfilePage() {
 
   const fetchProfile = useCallback(async () => {
     try {
-      const [patientRes, visitsRes] = await Promise.allSettled([
+      const [patientRes, visitsRes, followUpsRes] = await Promise.allSettled([
         getPatient(patientId),
         getPatientVisits(patientId),
+        getFollowUps(),
       ])
+      setStatusMap(followUpsRes.status === 'fulfilled' ? buildStatusMap(followUpsRes.value?.items) : null)
 
       if (patientRes.status === 'fulfilled') {
         setPatient(patientRes.value)
@@ -62,8 +118,8 @@ export default function PatientProfilePage() {
         const list = visitsRes.value?.visits || []
         const sorted = [...list].sort(
           (a, b) =>
-            new Date(a.visit_date || a.recorded_at) -
-            new Date(b.visit_date || b.recorded_at)
+            (parseDate(a.visit_date || a.recorded_at) || 0) -
+            (parseDate(b.visit_date || b.recorded_at) || 0)
         )
         setVisits(sorted)
         if (sorted.length > 0) {
@@ -133,9 +189,10 @@ export default function PatientProfilePage() {
       if (payload.notes !== (original.notes || null)) changed.push('Notes')
       setPatient(res.patient)
       setEditing(false)
-      addLog(`Profile updated for ${patientId} (${res.patient.full_name})`, 'patient_updated', {
+      const label = patientLabel(patientId, res.patient.full_name)
+      addLog(`Profile updated for ${label}`, 'patient_updated', {
         action: 'Edit Patient Profile',
-        patient: `${patientId} (${res.patient.full_name})`,
+        patient: label,
         fieldsChanged: changed.length > 0 ? changed.join(', ') : 'No changes',
       })
     } catch (err) {
@@ -159,13 +216,16 @@ export default function PatientProfilePage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Patient Directory
           </Link>
-          <div className="mt-1.5 flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {patient ? patient.full_name : `Patient ${patientId}`}
-            </h1>
-            <span className="rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30">
-              {patientId}
-            </span>
+          <div className="mt-2.5 flex items-center gap-3.5">
+            {patient && <PatientAvatar patientId={patientId} name={patient.full_name} size="lg" />}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {patient ? patient.full_name : `Patient ${patientId}`}
+              </h1>
+              <span className="rounded-md bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 ring-1 ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30">
+                {patientId}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -376,7 +436,7 @@ export default function PatientProfilePage() {
                         Date of Birth
                       </p>
                       <p className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-200">
-                        {patient.date_of_birth || 'Not documented'}
+                        {formatDate(patient.date_of_birth) || 'Not documented'}
                       </p>
                     </div>
                     <div>
@@ -449,7 +509,7 @@ export default function PatientProfilePage() {
                   Chronological Visit Timeline
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {visits.length} documented {visits.length === 1 ? 'visit' : 'visits'} recorded for {patientId}
+                  {visits.length} documented {visits.length === 1 ? 'visit' : 'visits'} recorded for {patientLabel(patientId, patient?.full_name)}
                 </p>
               </div>
               <Link
@@ -464,7 +524,7 @@ export default function PatientProfilePage() {
               <div className="py-10 text-center">
                 <Calendar className="mx-auto h-9 w-9 text-slate-300 dark:text-slate-600" />
                 <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-                  No visits recorded yet for {patientId}
+                  No visits recorded yet for {patientLabel(patientId, patient?.full_name)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Record a visit to capture clinical observations.
@@ -497,19 +557,27 @@ export default function PatientProfilePage() {
                             <span className="text-sm font-semibold text-slate-900 dark:text-white">
                               {visit.chief_complaint}
                             </span>
-                            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-slate-400 dark:ring-slate-600">
+                            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-slate-400 dark:ring-white/10">
                               {visit.visit_type}
                             </span>
-                            {!isExpanded && visit.missing_information?.length > 0 && (
+                            {!isExpanded && openItems(visit, statusMap).length > 0 && (
                               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-                                {visit.missing_information.length} pending
+                                {openItems(visit, statusMap).length} pending
                               </span>
                             )}
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
-                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                              {visit.visit_date || new Date(visit.recorded_at).toLocaleDateString()}
-                            </span>
+                            <time
+                              dateTime={isoDate(visit.visit_date || visit.recorded_at)}
+                              className="text-right text-xs leading-tight"
+                            >
+                              <span className="block font-medium text-slate-700 dark:text-slate-300">
+                                {formatDate(visit.visit_date || visit.recorded_at)}
+                              </span>
+                              <span className="block text-[11px] text-slate-500 dark:text-slate-500">
+                                {timeAgo(visit.visit_date || visit.recorded_at)}
+                              </span>
+                            </time>
                             <ChevronDown
                               className={`h-4 w-4 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                             />
@@ -534,18 +602,18 @@ export default function PatientProfilePage() {
 
                             <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-400">
                               {visit.medications_reviewed?.length > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-slate-600">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-white/10">
                                   <Pill className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
                                   Meds: {visit.medications_reviewed.join(', ')}
                                 </span>
                               )}
                               {visit.allergies_reviewed?.length > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-slate-600">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-white/10">
                                   Allergies: {visit.allergies_reviewed.join(', ')}
                                 </span>
                               )}
                               {visit.labs_or_tests?.length > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-slate-600">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-white/10">
                                   Labs/Tests: {visit.labs_or_tests.join(', ')}
                                 </span>
                               )}
@@ -559,13 +627,7 @@ export default function PatientProfilePage() {
                             )}
 
                             {visit.missing_information?.length > 0 && (
-                              <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
-                                <span>
-                                  <strong>Pending / Missing: </strong>
-                                  {visit.missing_information.join('; ')}
-                                </span>
-                              </div>
+                              <PendingItems visit={visit} statusMap={statusMap} />
                             )}
 
                             {idx > 0 && (
