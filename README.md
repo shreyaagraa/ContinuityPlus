@@ -17,6 +17,7 @@ ContinuityPlus is an AI-powered clinical documentation continuity prototype buil
 - [Application Workflow](#application-workflow)
 - [Technology Stack](#technology-stack)
 - [System Architecture](#system-architecture)
+- [Why Hindsight?](#why-hindsight)
 - [Project Structure](#project-structure)
 - [Installation and Local Setup](#installation-and-local-setup)
 - [Environment Variables](#environment-variables)
@@ -152,6 +153,8 @@ ContinuityPlus pairs **patient-isolated long-term memory** with **constrained do
 
 ## System Architecture
 
+More detail: [docs/architecture.md](docs/architecture.md) and [docs/workflow.md](docs/workflow.md).
+
 ```mermaid
 flowchart LR
     User["Clinician / Nurse Browser"] --> UI["React + Vite Frontend"]
@@ -176,11 +179,21 @@ flowchart LR
 
 ---
 
+## Why Hindsight?
+
+- **Cross-visit retention:** profiles and visit notes are kept as long-term memories, so context isn't re-assembled by hand before each appointment.
+- **Targeted recall:** a brief or chart question recalls only the relevant memories for that one patient, instead of putting every raw record into a prompt.
+- **Clear boundary:** Hindsight complements structured patient and visit records; it does not replace them. Neither Hindsight nor Groq guarantees clinical correctness, so outputs are documentation aids only.
+
+---
+
 ## Project Structure
 
 ```text
 ContinuityPlus/
 ├── vercel.json                    # Vercel multi-service deployment (frontend + backend)
+├── CONTRIBUTING.md
+├── docs/                          # Architecture, workflow and screenshots
 ├── backend/
 │   ├── app/
 │   │   ├── config.py              # Settings loaded from .env
@@ -353,7 +366,7 @@ Available anywhere outside a text field:
 
 ## Screenshots
 
-Screenshots are not yet committed. Suggested captures:
+See [docs/screenshots.md](docs/screenshots.md). The dashboard image there predates the current design. Suggested new captures:
 
 - Landing page (hero and the memory section)
 - Dashboard (light and dark)
@@ -433,6 +446,8 @@ Every push to `main` triggers a new deployment.
 ---
 
 ## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guidelines. In short:
 
 1. Create a feature branch from `main`.
 2. Never commit `backend/.env`, API keys, or real patient data.
