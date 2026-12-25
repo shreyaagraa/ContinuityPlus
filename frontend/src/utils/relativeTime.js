@@ -63,3 +63,12 @@ export function isoDate(value) {
   const pad = (n) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
+
+// Whole years between a date of birth and today; null when the date is missing or unreadable.
+export function ageFrom(dob, now = new Date()) {
+  const d = parseDate(dob)
+  if (!d) return null
+  let age = now.getFullYear() - d.getFullYear()
+  if (now.getMonth() < d.getMonth() || (now.getMonth() === d.getMonth() && now.getDate() < d.getDate())) age -= 1
+  return age
+}

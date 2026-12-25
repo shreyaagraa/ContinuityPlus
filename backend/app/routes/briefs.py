@@ -30,7 +30,7 @@ async def generate_brief(payload: BriefRequest) -> BriefResponse:
     async with GroqService() as groq:
         brief_data = await groq.generate_continuity_brief(
             patient_id=payload.patient_id,
-            recalled_memories=memories,
+            recalled_memories=[m.text for m in memories],
             focus=payload.focus,
         )
 
@@ -40,6 +40,7 @@ async def generate_brief(payload: BriefRequest) -> BriefResponse:
         documented_facts=brief_data["documented_facts"],
         missing_information=brief_data["missing_information"],
         sources_count=len(memories),
+        memories=memories,
         generated_at=datetime.now(timezone.utc),
         disclaimer=DOCUMENTATION_DISCLAIMER,
     )

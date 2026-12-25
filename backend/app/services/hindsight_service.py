@@ -1,5 +1,7 @@
 """Hindsight Cloud memory service using the official hindsight-client SDK."""
 
+import inspect
+import re
 from datetime import datetime
 from typing import Any
 
@@ -9,6 +11,32 @@ from hindsight_client_api.models.reflect_response import ReflectResponse
 from hindsight_client_api.models.retain_response import RetainResponse
 
 from app.config import Settings, get_settings
+from app.schemas.memory import MemoryStats, PatientMemoryDocument, RecalledMemory
+
+_VISIT_DOC_RE = re.compile(r"^visit:[^:]+:(?P<visit_id>.+)$")
+_PROFILE_DOC_RE = re.compile(r"^patient:[^:]+:profile$")
+# Patient ID inside any document_id this app writes: patient:{id}:profile or visit:{id}:{visit}.
+_DOC_PATIENT_RE = re.compile(r"^(?:patient|visit):(?P<patient_id>[^:]+):")
+
+
+def _document_source(document_id: str | None) -> tuple[str | None, str | None]:
+    """Map a document_id to ("profile" | "visit" | None, visit_id)."""
+    if not document_id:
+        return None, None
+    if _PROFILE_DOC_RE.match(document_id):
+        return "profile", None
+    match = _VISIT_DOC_RE.match(document_id)
+    if match:
+        return "visit", match.group("visit_id")
+    return None, None
+
+
+def _iso_date(value: Any) -> str | None:
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, str) and re.match(r"^\d{4}-\d{2}-\d{2}", value):
+        return value[:10]
+    return None
 
 
 class HindsightServiceError(Exception):
@@ -139,7 +167,7 @@ class HindsightService:
         patient_id: str,
         query: str,
         max_tokens: int = 4096,
-    ) -> list[str]:
+    ) -> list[RecalledMemory]:
         """Recall memories strictly scoped to a single patient_id."""
         client = self._get_client()
         tags = self._patient_tags(patient_id)
@@ -160,16 +188,114 @@ class HindsightService:
                 f"Failed to recall memories from Hindsight: {type(exc).__name__}"
             ) from exc
 
-        memories: list[str] = []
+        memories: list[RecalledMemory] = []
         for item in response.results or []:
             # Defense-in-depth: verify patient isolation if tags/metadata are returned
             if item.tags is not None and patient_tag not in item.tags:
                 continue
             if item.metadata and item.metadata.get("patient_id") not in (None, patient_id):
                 continue
-            if item.text:
-                memories.append(item.text)
+            if not item.text:
+                continue
+            source, visit_id = _document_source(item.document_id)
+            is_observation = item.type == "observation"
+            memories.append(
+                RecalledMemory(
+                    text=item.text,
+                    kind="observation" if is_observation else "fact",
+                    source=source,
+                    visit_id=visit_id,
+                    document_id=item.document_id,
+                    occurred_on=_iso_date(item.occurred_start) or _iso_date(item.mentioned_at),
+                    supporting_facts=item.proof_count if is_observation else None,
+                )
+            )
         return memories
+
+    async def get_bank_stats(self) -> MemoryStats:
+        """Size and freshness of the memory bank."""
+        client = self._get_client()
+        try:
+            stats = client.banks.get_agent_stats(self._settings.HINDSIGHT_BANK_ID)
+            if inspect.isawaitable(stats):
+                stats = await stats
+        except Exception as exc:
+            raise HindsightServiceError(
+                f"Failed to read memory bank stats from Hindsight: {type(exc).__name__}"
+            ) from exc
+
+        by_type = stats.nodes_by_fact_type or {}
+        return MemoryStats(
+            bank_id=self._settings.HINDSIGHT_BANK_ID,
+            documents=stats.total_documents or 0,
+            memories=stats.total_nodes or 0,
+            facts=sum(count for kind, count in by_type.items() if kind != "observation"),
+            observations=stats.total_observations or by_type.get("observation", 0),
+            links=stats.total_links or 0,
+            last_write_at=stats.last_memory_write_at,
+            pending_operations=stats.pending_operations or 0,
+        )
+
+    async def list_patient_documents(self, patient_id: str) -> list[PatientMemoryDocument]:
+        """Profile and visit documents retained for one patient."""
+        client = self._get_client()
+        tags = self._patient_tags(patient_id)
+        try:
+            response = await client.alist_documents(
+                bank_id=self._settings.HINDSIGHT_BANK_ID,
+                tags=tags,
+                tags_match="all_strict",
+                limit=200,
+            )
+        except Exception as exc:
+            raise HindsightServiceError(
+                f"Failed to list patient documents in Hindsight: {type(exc).__name__}"
+            ) from exc
+
+        documents: list[PatientMemoryDocument] = []
+        for doc in response.items or []:
+            if doc.tags is not None and tags[0] not in doc.tags:
+                continue
+            source, visit_id = _document_source(doc.id)
+            documents.append(
+                PatientMemoryDocument(
+                    document_id=doc.id,
+                    source=source or "other",
+                    visit_id=visit_id,
+                    memory_count=doc.memory_unit_count or 0,
+                    updated_at=doc.updated_at,
+                )
+            )
+        return documents
+
+    async def list_patient_ids_in_memory(self) -> set[str]:
+        """Every patient ID that has a profile or visit document in the bank, from any session.
+
+        Used to assign new patient IDs: an ID that still has memory must never be handed to a
+        new patient, or they would inherit someone else's history.
+        """
+        client = self._get_client()
+        patient_ids: set[str] = set()
+        cursor: str | None = None
+        try:
+            for _ in range(200):  # Hard stop at 40,000 documents rather than loop forever.
+                response = await client.alist_documents(
+                    bank_id=self._settings.HINDSIGHT_BANK_ID,
+                    limit=200,
+                    cursor=cursor,
+                )
+                for doc in response.items or []:
+                    match = _DOC_PATIENT_RE.match(doc.id or "")
+                    if match:
+                        patient_ids.add(match.group("patient_id"))
+                cursor = getattr(response, "next_cursor", None)
+                if not cursor or not response.items:
+                    break
+        except Exception as exc:
+            raise HindsightServiceError(
+                f"Failed to list documents in Hindsight: {type(exc).__name__}"
+            ) from exc
+        return patient_ids
 
     async def reflect_patient_memories(
         self,

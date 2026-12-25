@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.routes import briefs, chat, demo, followups, patients, visits
+from app.routes import briefs, chat, demo, doctors, followups, memory, patients, search, visits
 from app.services.groq_service import GroqServiceError
 from app.services.hindsight_service import HindsightServiceError
 
@@ -82,11 +82,14 @@ async def health_check() -> dict[str, str]:
 
 
 app.include_router(patients.router)
+app.include_router(doctors.router)
 app.include_router(visits.router)
 app.include_router(briefs.router)
 app.include_router(chat.router)
 app.include_router(followups.router)
 app.include_router(demo.router)
+app.include_router(memory.router)
+app.include_router(search.router)
 
 if settings.SEED_DEMO_DATA:
     demo.seed_demo_session()

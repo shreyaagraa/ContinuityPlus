@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.routes.patients import _PATIENTS_STORE
 from app.routes.visits import _VISITS_STORE
+from app.schemas.visit import VisitRecord
 from app.schemas.followup import (
     FollowUpItem,
     FollowUpListResponse,
@@ -24,6 +25,20 @@ def _make_item_id(patient_id: str, visit_id: str, description: str) -> str:
     return md5(raw.encode()).hexdigest()[:12]
 
 
+def status_of(patient_id: str, visit_id: str, description: str) -> str:
+    """Current status of one documented item; items nobody has updated are pending."""
+    return _STATUS_OVERRIDES.get(_make_item_id(patient_id, visit_id, description), "pending")
+
+
+def open_items(visit: VisitRecord) -> list[str]:
+    """The visit's documented pending items that are still open."""
+    return [
+        desc
+        for desc in visit.missing_information
+        if status_of(visit.patient_id, visit.visit_id, desc) == "pending"
+    ]
+
+
 def _collect_follow_ups() -> list[FollowUpItem]:
     items: list[FollowUpItem] = []
     for patient_id, visits in _VISITS_STORE.items():
@@ -39,6 +54,8 @@ def _collect_follow_ups() -> list[FollowUpItem]:
                         patient_name=patient_name,
                         visit_id=visit.visit_id,
                         visit_date=visit.visit_date,
+                        doctor_id=visit.doctor_id,
+                        doctor_name=visit.doctor_name,
                         description=desc,
                         status=_STATUS_OVERRIDES.get(item_id, "pending"),
                     )

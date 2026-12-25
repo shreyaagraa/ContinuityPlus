@@ -5,9 +5,11 @@ from datetime import datetime, timezone
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from app.doctor_store import _DOCTORS_STORE
 from app.routes.followups import _STATUS_OVERRIDES
 from app.routes.patients import _PATIENTS_STORE, _format_patient_memory
 from app.routes.visits import _VISITS_STORE, _format_visit_memory
+from app.schemas.doctor import DoctorRecord
 from app.schemas.patient import PatientRecord
 from app.schemas.visit import VisitRecord
 from app.services.hindsight_service import HindsightService
@@ -16,8 +18,44 @@ router = APIRouter(prefix="/demo", tags=["Demo"])
 
 DEMO_PATIENT_IDS = {"P001", "P002", "P003", "P004", "P005", "P006"}
 
+# Fictional clinicians. Registration numbers use a SYN- prefix and emails the reserved .example domain.
+_DEMO_DOCTORS = [
+    ("D001", "Dr. Nandini Iyer", "Internal Medicine", "General Medicine OPD", "MBBS, MD (General Medicine)",
+     "SYN-REG-41027", "+91 90000 01001", "nandini.iyer@continuityplus.example", "OPD Monday to Saturday, mornings."),
+    ("D002", "Dr. Arjun Mehta", "Endocrinology", "Diabetes & Thyroid Clinic", "MBBS, MD, DM (Endocrinology)",
+     "SYN-REG-52318", "+91 90000 01002", "arjun.mehta@continuityplus.example", "Diabetes clinic Tuesday and Thursday."),
+    ("D003", "Dr. Farah Siddiqui", "Pulmonology", "Respiratory Medicine", "MBBS, MD (Pulmonary Medicine)",
+     "SYN-REG-38846", "+91 90000 01003", "farah.siddiqui@continuityplus.example", "Runs the asthma and spirometry clinic."),
+    ("D004", "Dr. Kiran Bhat", "Neurology", "Neurology OPD", "MBBS, MD, DM (Neurology)",
+     "SYN-REG-47190", "+91 90000 01004", "kiran.bhat@continuityplus.example", "Headache clinic on Wednesdays."),
+    ("D005", "Dr. Rahul Menon", "Orthopaedics", "Orthopaedics & Joint Care", "MBBS, MS (Orthopaedics)",
+     "SYN-REG-60552", "+91 90000 01005", "rahul.menon@continuityplus.example", "Knee and joint clinic."),
+]
+
+
+def _build_demo_doctors() -> list[DoctorRecord]:
+    now = datetime.now(timezone.utc)
+    fields = ("doctor_id", "full_name", "specialty", "department", "qualifications",
+              "registration_number", "phone", "email", "notes")
+    return [DoctorRecord(**dict(zip(fields, row)), created_at=now) for row in _DEMO_DOCTORS]
+
+
+# Each demo patient's attending doctor: the clinician who sees them for their main condition.
+_DEMO_ATTENDING = {"P001": "D001", "P002": "D004", "P003": "D001", "P004": "D003", "P005": "D005", "P006": "D002"}
+
 
 def _build_demo_patients() -> list[PatientRecord]:
+    names = {row[0]: row[1] for row in _DEMO_DOCTORS}
+    return [
+        patient.model_copy(update={
+            "attending_doctor_id": _DEMO_ATTENDING[patient.patient_id],
+            "attending_doctor_name": names[_DEMO_ATTENDING[patient.patient_id]],
+        })
+        for patient in _demo_patient_profiles()
+    ]
+
+
+def _demo_patient_profiles() -> list[PatientRecord]:
     now = datetime.now(timezone.utc)
     return [
         PatientRecord(
@@ -102,6 +140,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_001a",
             patient_id="P001",
+            doctor_id="D001",
+            doctor_name="Dr. Nandini Iyer",
             visit_date="2026-10-15",
             visit_type="follow-up",
             chief_complaint="Elevated blood sugar",
@@ -117,6 +157,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_001b",
             patient_id="P001",
+            doctor_id="D001",
+            doctor_name="Dr. Nandini Iyer",
             visit_date="2026-11-12",
             visit_type="follow-up",
             chief_complaint="Continued stomach discomfort with metformin",
@@ -132,6 +174,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_001c",
             patient_id="P001",
+            doctor_id="D002",
+            doctor_name="Dr. Arjun Mehta",
             visit_date="2026-12-10",
             visit_type="follow-up",
             chief_complaint="Diabetes management review",
@@ -148,6 +192,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_002a",
             patient_id="P002",
+            doctor_id="D004",
+            doctor_name="Dr. Kiran Bhat",
             visit_date="2026-09-20",
             visit_type="follow-up",
             chief_complaint="Severe migraine episode",
@@ -163,6 +209,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_002b",
             patient_id="P002",
+            doctor_id="D004",
+            doctor_name="Dr. Kiran Bhat",
             visit_date="2026-11-05",
             visit_type="follow-up",
             chief_complaint="Recurring migraines — frequency unchanged",
@@ -179,6 +227,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_003a",
             patient_id="P003",
+            doctor_id="D001",
+            doctor_name="Dr. Nandini Iyer",
             visit_date="2026-10-01",
             visit_type="follow-up",
             chief_complaint="Blood pressure review",
@@ -194,6 +244,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_003b",
             patient_id="P003",
+            doctor_id="D001",
+            doctor_name="Dr. Nandini Iyer",
             visit_date="2026-11-28",
             visit_type="follow-up",
             chief_complaint="Follow-up after medication adjustment",
@@ -210,6 +262,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_004a",
             patient_id="P004",
+            doctor_id="D003",
+            doctor_name="Dr. Farah Siddiqui",
             visit_date="2026-10-18",
             visit_type="urgent",
             chief_complaint="Acute asthma exacerbation",
@@ -225,6 +279,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_004b",
             patient_id="P004",
+            doctor_id="D003",
+            doctor_name="Dr. Farah Siddiqui",
             visit_date="2026-11-22",
             visit_type="follow-up",
             chief_complaint="Asthma follow-up",
@@ -241,6 +297,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_005a",
             patient_id="P005",
+            doctor_id="D005",
+            doctor_name="Dr. Rahul Menon",
             visit_date="2026-12-05",
             visit_type="intake",
             chief_complaint="Bilateral knee pain",
@@ -257,6 +315,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_006a",
             patient_id="P006",
+            doctor_id="D002",
+            doctor_name="Dr. Arjun Mehta",
             visit_date="2026-09-10",
             visit_type="follow-up",
             chief_complaint="Thyroid function review",
@@ -272,6 +332,8 @@ def _build_demo_visits() -> list[VisitRecord]:
         VisitRecord(
             visit_id="vis_demo_006b",
             patient_id="P006",
+            doctor_id="D002",
+            doctor_name="Dr. Arjun Mehta",
             visit_date="2026-11-08",
             visit_type="follow-up",
             chief_complaint="TSH recheck results",
@@ -291,6 +353,7 @@ class DemoLoadResponse(BaseModel):
     message: str
     patients_loaded: int
     visits_loaded: int
+    doctors_loaded: int = 0
     hindsight_retained: bool
 
 
@@ -299,11 +362,13 @@ class DemoResetResponse(BaseModel):
 
 
 def seed_demo_session() -> None:
-    """Add any missing demo patients and visits to the session store. Never writes to Hindsight.
+    """Add any missing demo doctors, patients and visits to the session store. Never writes to Hindsight.
 
     Runs at startup so every backend instance (including short-lived serverless ones) has the demo
     data. Records already in the session, such as an edited demo profile, are left untouched.
     """
+    for doctor in _build_demo_doctors():
+        _DOCTORS_STORE.setdefault(doctor.doctor_id, doctor)
     for patient in _build_demo_patients():
         _PATIENTS_STORE.setdefault(patient.patient_id, patient)
     existing_visit_ids = {v.visit_id for visits in _VISITS_STORE.values() for v in visits}
@@ -341,9 +406,10 @@ async def load_demo_data() -> DemoLoadResponse:
         hindsight_ok = False
 
     return DemoLoadResponse(
-        message=f"Loaded {len(patients)} synthetic patients and {len(visits)} visits.",
+        message=f"Loaded {len(patients)} synthetic patients, {len(visits)} visits and {len(_DOCTORS_STORE)} doctors.",
         patients_loaded=len(patients),
         visits_loaded=len(visits),
+        doctors_loaded=len(_DOCTORS_STORE),
         hindsight_retained=hindsight_ok,
     )
 
@@ -353,6 +419,7 @@ async def reset_demo_data() -> DemoResetResponse:
     """Clear all in-memory session data (Hindsight memories are preserved)."""
     _PATIENTS_STORE.clear()
     _VISITS_STORE.clear()
+    _DOCTORS_STORE.clear()
     _STATUS_OVERRIDES.clear()
     return DemoResetResponse(
         message="Session data cleared. Saved patient memory is kept for briefs and chart answers.",

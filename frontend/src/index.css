@@ -2,47 +2,164 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* olive = brand, greige = light-mode neutrals and all body text, ink = dark-mode surfaces.
+   The status hues below keep Tailwind's names but are retuned warm:
+   emerald = sage, amber = ochre, rose = clay, sky = dusty blue, indigo = denim, violet = plum. */
+@theme {
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+
+  --color-white: #fffdf9;
+  --color-paper: #f2eee6;
+
+  --color-olive-50: #f6f7ee;
+  --color-olive-100: #eaedd8;
+  --color-olive-200: #d5dbb3;
+  --color-olive-300: #b9c387;
+  --color-olive-400: #a1ae66;
+  --color-olive-500: #7d8b45;
+  --color-olive-600: #637036;
+  --color-olive-700: #4f5a2c;
+  --color-olive-800: #414a26;
+  --color-olive-900: #373e23;
+  --color-olive-950: #1d220f;
+
+  --color-greige-50: #f7f5f0;
+  --color-greige-100: #efebe3;
+  --color-greige-200: #e2dcd0;
+  --color-greige-300: #cbc3b4;
+  --color-greige-400: #a39b8d;
+  --color-greige-500: #7f776a;
+  --color-greige-600: #655e53;
+  --color-greige-700: #504a41;
+  --color-greige-800: #3b3630;
+  --color-greige-900: #2a2622;
+  --color-greige-950: #1b1815;
+
+  --color-ink-50: #f2f3f5;
+  --color-ink-100: #e3e5e8;
+  --color-ink-200: #c4c9ce;
+  --color-ink-300: #949ba4;
+  --color-ink-400: #80848e;
+  --color-ink-500: #6d6f78;
+  --color-ink-600: #4e5058;
+  --color-ink-700: #404249;
+  --color-ink-800: #383a40;
+  --color-ink-900: #2b2d31;
+  --color-ink-950: #1e1f22;
+
+  --color-emerald-50: #f1f6f1;
+  --color-emerald-100: #dfeadf;
+  --color-emerald-200: #c0d6c1;
+  --color-emerald-300: #9cc09f;
+  --color-emerald-400: #79a57e;
+  --color-emerald-500: #568459;
+  --color-emerald-600: #436a47;
+  --color-emerald-700: #36553a;
+  --color-emerald-800: #2d4531;
+  --color-emerald-900: #26392a;
+  --color-emerald-950: #121e15;
+
+  --color-amber-50: #fbf7ec;
+  --color-amber-100: #f5ebcd;
+  --color-amber-200: #ead59c;
+  --color-amber-300: #dfbf70;
+  --color-amber-400: #d1a64a;
+  --color-amber-500: #b5862e;
+  --color-amber-600: #946a24;
+  --color-amber-700: #775220;
+  --color-amber-800: #62441f;
+  --color-amber-900: #53391d;
+  --color-amber-950: #2f1e0c;
+
+  --color-rose-50: #fbf3f0;
+  --color-rose-100: #f6e2db;
+  --color-rose-200: #ecc4b7;
+  --color-rose-300: #e1a491;
+  --color-rose-400: #d3826b;
+  --color-rose-500: #b95e45;
+  --color-rose-600: #9c4935;
+  --color-rose-700: #803b2c;
+  --color-rose-800: #6a3227;
+  --color-rose-900: #582b23;
+  --color-rose-950: #301410;
+
+  --color-sky-50: #f2f5f7;
+  --color-sky-100: #e1e8ed;
+  --color-sky-200: #c5d3dc;
+  --color-sky-300: #a5bccb;
+  --color-sky-400: #7f9cb0;
+  --color-sky-500: #5a778c;
+  --color-sky-600: #486075;
+  --color-sky-700: #3c4f60;
+  --color-sky-800: #344350;
+  --color-sky-900: #2e3a44;
+  --color-sky-950: #1e262d;
+
+  --color-indigo-50: #f2f3f8;
+  --color-indigo-100: #e1e4ef;
+  --color-indigo-200: #c3c8de;
+  --color-indigo-300: #a1a8c9;
+  --color-indigo-400: #8088b0;
+  --color-indigo-500: #626a93;
+  --color-indigo-600: #4f567a;
+  --color-indigo-700: #424763;
+  --color-indigo-800: #383c52;
+  --color-indigo-900: #303344;
+  --color-indigo-950: #1d1f2a;
+
+  --color-violet-50: #f7f2f5;
+  --color-violet-100: #eee1e9;
+  --color-violet-200: #dec3d3;
+  --color-violet-300: #cba3ba;
+  --color-violet-400: #b07f9a;
+  --color-violet-500: #8f5c77;
+  --color-violet-600: #774a62;
+  --color-violet-700: #623e51;
+  --color-violet-800: #523545;
+  --color-violet-900: #462f3b;
+  --color-violet-950: #2a1a23;
+}
+
 @layer base {
   body {
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #f8fafc;
-    color: #0f2942;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--color-paper);
+    color: var(--color-greige-900);
   }
   .dark body,
   body:where(.dark *) {
-    background-color: #030712;
-    color: #e2e8f0;
+    background-color: var(--color-ink-950);
+    color: var(--color-ink-100);
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
   }
 }
 
 @media print {
   @page {
-    margin: 0.5in 0.65in;
     size: A4;
+    margin: 16mm 16mm 18mm;
   }
 
   body {
-    background: white !important;
-    color: #1a1a1a !important;
-    margin: 0 !important;
-    padding: 0 !important;
+    background: #fff !important;
+    color: var(--color-greige-900) !important;
     font-size: 10pt !important;
     line-height: 1.5 !important;
-    -webkit-print-color-adjust: economy !important;
-    print-color-adjust: economy !important;
   }
 
-  /* Hide everything that's not the brief */
   aside, header, nav, form, button, .print\:hidden {
     display: none !important;
   }
+
+  .print\:block { display: block !important; }
 
   * {
     box-shadow: none !important;
     text-shadow: none !important;
   }
-
-  .print\:block { display: block !important; }
 
   main {
     margin: 0 !important;
@@ -51,134 +168,132 @@
     width: 100% !important;
   }
 
-  /* Hide all SVG icons — they waste ink */
+  /* ── Prescription ── */
+  #printable-rx {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #printable-rx .rx-row,
+  #printable-rx .rx-sign {
+    break-inside: avoid;
+  }
+
+  /* ── Pre-visit brief ── */
+  #printable-brief {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    color: var(--color-greige-900);
+  }
   #printable-brief svg { display: none !important; }
+  #printable-brief > * + * { margin-top: 16pt !important; }
 
-  /* Reduce spacing */
-  #printable-brief.space-y-5 > * + * { margin-top: 8pt !important; }
+  #printable-brief .print-brand {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 2pt solid var(--color-olive-700);
+    padding-bottom: 5pt;
+  }
+  #printable-brief .print-brand-name {
+    font-family: var(--font-display);
+    font-size: 13pt;
+    font-weight: 700;
+    color: var(--color-olive-700);
+  }
+  #printable-brief .print-brand-doc {
+    font-size: 8.5pt;
+    color: var(--color-greige-500);
+  }
+  #printable-brief .print-header h1 {
+    margin-top: 14pt;
+    font-size: 21pt;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-greige-900);
+  }
+  #printable-brief .print-meta {
+    margin-top: 3pt;
+    font-size: 8.5pt;
+    color: var(--color-greige-600);
+  }
 
-  /* ── Print header ── */
-  #printable-brief > div.hidden {
-    display: block !important;
-    margin-bottom: 4pt !important;
-  }
-  #printable-brief > div.hidden p:first-child {
-    font-size: 7pt !important;
-    color: #888 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 1.5pt !important;
-  }
-  #printable-brief > div.hidden h1 {
-    font-size: 16pt !important;
-    font-weight: 700 !important;
-    color: #000 !important;
-    margin: 0 !important;
-  }
-  #printable-brief > div.hidden p:last-of-type {
-    font-size: 8pt !important;
-    color: #666 !important;
-  }
-  #printable-brief > div.hidden hr {
-    border-color: #ccc !important;
-    margin-top: 6pt !important;
-  }
-
-  /* ── Summary card ── */
-  #printable-brief > div:nth-child(2) {
-    border: 1pt solid #ccc !important;
-    border-radius: 3pt !important;
-    padding: 10pt 12pt !important;
-    background: white !important;
-    page-break-inside: avoid;
-  }
-  #printable-brief > div:nth-child(2) span {
-    background: transparent !important;
-    color: #333 !important;
-    font-weight: 700 !important;
-    border: 1pt solid #999 !important;
-    border-radius: 2pt !important;
-    padding: 1pt 4pt !important;
-    font-size: 7pt !important;
-  }
-  #printable-brief > div:nth-child(2) h2 {
-    color: #000 !important;
-    font-size: 11pt !important;
-  }
-  #printable-brief > div:nth-child(2) h3 {
-    color: #888 !important;
-    font-size: 7pt !important;
-    letter-spacing: 0.5pt !important;
-  }
-  #printable-brief > div:nth-child(2) > div > p {
-    color: #1a1a1a !important;
-    font-size: 10pt !important;
-  }
-  #printable-brief > div:nth-child(2) .flex.flex-wrap.items-center.gap-3 {
-    color: #666 !important;
-    font-size: 8pt !important;
-  }
-  #printable-brief > div:nth-child(2) .flex.flex-wrap.items-center.gap-3 span {
+  /* Cards become plain document sections */
+  #printable-brief .brief-summary,
+  #printable-brief .brief-facts,
+  #printable-brief .brief-missing {
     border: none !important;
-    font-weight: 500 !important;
+    border-radius: 0 !important;
     padding: 0 !important;
-  }
-  /* Divider inside summary card */
-  #printable-brief > div:nth-child(2) > div:first-child {
-    border-bottom: 1pt solid #ddd !important;
-    padding-bottom: 6pt !important;
+    background: transparent !important;
   }
 
-  /* ── Two columns ── */
-  #printable-brief .grid {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 10pt !important;
-    page-break-inside: avoid;
-  }
-
-  /* Both columns — shared styles */
-  #printable-brief .grid > div {
-    border: 1pt solid #ccc !important;
-    border-radius: 3pt !important;
-    padding: 10pt 12pt !important;
-    background: white !important;
-  }
-  #printable-brief .grid > div h3 {
-    color: #000 !important;
-    font-size: 9pt !important;
+  /* Section titles */
+  #printable-brief h3 {
+    font-family: var(--font-display);
+    font-size: 11.5pt !important;
     font-weight: 700 !important;
+    color: var(--color-olive-800) !important;
   }
-  #printable-brief .grid > div .flex.items-center.gap-2 {
-    border-bottom: 1pt solid #ddd !important;
-    padding-bottom: 5pt !important;
+  #printable-brief .brief-summary h3 {
+    border-bottom: 0.75pt solid var(--color-greige-200);
+    padding-bottom: 3pt;
+  }
+  #printable-brief .brief-facts > div:first-child,
+  #printable-brief .brief-missing > div:first-child {
+    border-bottom: 0.75pt solid var(--color-greige-200) !important;
+    padding-bottom: 3pt !important;
+  }
+  #printable-brief .brief-summary > div > p {
+    font-size: 10pt !important;
+    line-height: 1.55 !important;
+    color: var(--color-greige-900) !important;
   }
 
-  /* List items */
-  #printable-brief .grid li {
-    background: transparent !important;
-    padding: 2pt 0 !important;
-    margin-bottom: 1pt !important;
-    font-size: 9pt !important;
-    color: #1a1a1a !important;
+  /* Open items first, as a highlighted box; then the documented facts */
+  #printable-brief .brief-columns {
+    display: flex !important;
+    flex-direction: column;
+    gap: 16pt !important;
+  }
+  #printable-brief .brief-missing {
+    order: -1;
+    break-inside: avoid;
+    border-left: 3pt solid var(--color-amber-500) !important;
+    background: var(--color-amber-50) !important;
+    padding: 8pt 12pt 9pt !important;
+  }
+  #printable-brief .brief-missing > div:first-child {
+    border-bottom-color: var(--color-amber-200) !important;
+  }
+  #printable-brief .brief-missing h3 { color: var(--color-amber-800) !important; }
+
+  #printable-brief .brief-facts ul {
+    columns: 2;
+    column-gap: 20pt;
+  }
+  #printable-brief li {
+    break-inside: avoid;
+    margin: 0 0 3pt !important;
+    padding: 1pt 0 !important;
     border-radius: 0 !important;
-  }
-
-  /* Bullet dots — small black circles */
-  #printable-brief .grid li span.rounded-full {
-    background-color: #333 !important;
-  }
-
-  /* ── Disclaimer ── */
-  #printable-brief > div:last-child {
-    border-top: 1pt solid #ccc !important;
-    border-left: none !important;
-    border-right: none !important;
-    border-bottom: none !important;
-    border-radius: 0 !important;
-    padding: 6pt 0 !important;
-    margin-top: 6pt !important;
     background: transparent !important;
-    font-size: 7pt !important;
-    color: #888 !important;
+    font-size: 9.5pt !important;
+    line-height: 1.45 !important;
+    color: var(--color-greige-900) !important;
+  }
+  #printable-brief li span.rounded-full { margin-top: 5pt !important; }
+  #printable-brief .brief-facts li span.rounded-full { background-color: var(--color-emerald-600) !important; }
+  #printable-brief .brief-missing li span.rounded-full { background-color: var(--color-amber-600) !important; }
+
+  #printable-brief .brief-disclaimer {
+    border-top: 0.75pt solid var(--color-greige-200);
+    padding-top: 6pt;
+  }
+  #printable-brief .brief-disclaimer > div {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    font-size: 7.5pt !important;
+    color: var(--color-greige-500) !important;
   }
 }

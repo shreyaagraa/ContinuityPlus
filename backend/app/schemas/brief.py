@@ -3,6 +3,7 @@
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.memory import RecalledMemory
 from app.schemas.patient import validate_patient_id
 
 
@@ -29,6 +30,7 @@ class BriefResponse(BaseModel):
     documented_facts: list[str] = Field(default_factory=list)
     missing_information: list[str] = Field(default_factory=list)
     sources_count: int
+    memories: list[RecalledMemory] = Field(default_factory=list)
     generated_at: datetime
     disclaimer: str
 
@@ -52,4 +54,5 @@ class ChatResponse(BaseModel):
     answer: str
     sources_count: int
     source_visits: list[dict[str, str | None]] = Field(default_factory=list)
+    memories: list[RecalledMemory] = Field(default_factory=list)
     disclaimer: str

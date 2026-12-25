@@ -1,10 +1,14 @@
 """Routes for managing synthetic patient profiles."""
 
+import asyncio
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.doctor_store import clinician_line, get_doctor
 from app.schemas.patient import (
+    NextPatientIdResponse,
     PatientCreate,
     PatientListResponse,
     PatientRecord,
@@ -18,6 +22,37 @@ router = APIRouter(prefix="/patients", tags=["Patients"])
 # Lightweight in-memory store for the MVP session (PostgreSQL can replace this later).
 _PATIENTS_STORE: dict[str, PatientRecord] = {}
 
+# Serialises ID assignment so two registrations at the same moment cannot take the same ID.
+_REGISTRATION_LOCK = asyncio.Lock()
+_NUMBERED_ID_RE = re.compile(r"^P(\d+)$")
+
+
+async def _next_patient_id(hindsight: HindsightService) -> str:
+    """The next unused ID (P007, P008, ...), one past the highest ever used.
+
+    Hindsight memory outlives this in-memory session, so IDs from earlier sessions are counted
+    too. Gaps are never filled: an ID is never handed out twice.
+    """
+    used = set(_PATIENTS_STORE) | await hindsight.list_patient_ids_in_memory()
+    highest = max(
+        (int(match.group(1)) for pid in used if (match := _NUMBERED_ID_RE.match(pid))),
+        default=0,
+    )
+    return f"P{highest + 1:03d}"
+
+
+def _attending_doctor(doctor_id: str | None) -> tuple[str | None, str | None]:
+    """(doctor_id, name snapshot) for a profile; rejects an ID that is not registered."""
+    if not doctor_id:
+        return None, None
+    doctor = get_doctor(doctor_id)
+    if doctor is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Doctor '{doctor_id}' is not registered. Register the doctor first, or leave the field empty.",
+        )
+    return doctor.doctor_id, doctor.full_name
+
 
 def _format_patient_memory(patient: PatientRecord) -> str:
     allergies = ", ".join(patient.allergies) if patient.allergies else "None documented"
@@ -26,6 +61,9 @@ def _format_patient_memory(patient: PatientRecord) -> str:
     dob = patient.date_of_birth or "Not documented"
     sex = patient.sex or "Not documented"
     notes = patient.notes or "None documented"
+    # Only written when set: "attending doctor not documented" would read as a fact about the patient.
+    clinician = clinician_line(patient.attending_doctor_id, patient.attending_doctor_name)
+    attending = f"Attending Doctor: {clinician}\n" if clinician else ""
 
     return (
         "Record Type: Baseline patient profile (reference information, not a clinical visit)\n"
@@ -33,6 +71,7 @@ def _format_patient_memory(patient: PatientRecord) -> str:
         f"Full Name: {patient.full_name}\n"
         f"Date of Birth: {dob}\n"
         f"Sex: {sex}\n"
+        f"{attending}"
         f"Documented Allergies: {allergies}\n"
         f"Documented Medications: {medications}\n"
         f"Documented Conditions: {conditions}\n"
@@ -42,27 +81,33 @@ def _format_patient_memory(patient: PatientRecord) -> str:
 
 @router.post("", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
 async def create_patient(payload: PatientCreate) -> PatientResponse:
-    """Create a synthetic patient profile and retain it in Hindsight Cloud."""
-    record = PatientRecord(
-        patient_id=payload.patient_id,
-        full_name=payload.full_name,
-        date_of_birth=payload.date_of_birth,
-        sex=payload.sex,
-        allergies=payload.allergies,
-        medications=payload.medications,
-        conditions=payload.conditions,
-        phone=payload.phone,
-        notes=payload.notes,
-        created_at=datetime.now(timezone.utc),
-    )
+    """Create a synthetic patient profile, assign it the next free ID, and retain it in Hindsight Cloud."""
+    doctor_id, doctor_name = _attending_doctor(payload.attending_doctor_id)
 
-    async with HindsightService() as hindsight:
+    async with _REGISTRATION_LOCK, HindsightService() as hindsight:
+        # Hindsight is checked on every registration (not cached) because another backend
+        # instance may have registered a patient since. If it cannot be reached, registration
+        # fails rather than risk reusing an ID that still has memory.
+        patient_id = await _next_patient_id(hindsight)
+        record = PatientRecord(
+            patient_id=patient_id,
+            full_name=payload.full_name,
+            date_of_birth=payload.date_of_birth,
+            sex=payload.sex,
+            allergies=payload.allergies,
+            medications=payload.medications,
+            conditions=payload.conditions,
+            phone=payload.phone,
+            notes=payload.notes,
+            attending_doctor_id=doctor_id,
+            attending_doctor_name=doctor_name,
+            created_at=datetime.now(timezone.utc),
+        )
         retain_result = await hindsight.retain_patient_record(
             patient_id=record.patient_id,
             content=_format_patient_memory(record),
         )
-
-    _PATIENTS_STORE[record.patient_id] = record
+        _PATIENTS_STORE[record.patient_id] = record
 
     return PatientResponse(
         patient=record,
@@ -76,6 +121,13 @@ async def list_patients() -> PatientListResponse:
     """List synthetic patients created during the current session."""
     patients = list(_PATIENTS_STORE.values())
     return PatientListResponse(patients=patients, count=len(patients))
+
+
+@router.get("/next-id", response_model=NextPatientIdResponse)
+async def preview_next_patient_id() -> NextPatientIdResponse:
+    """The ID the next registration will most likely receive. The server confirms it on save."""
+    async with HindsightService() as hindsight:
+        return NextPatientIdResponse(patient_id=await _next_patient_id(hindsight))
 
 
 @router.get("/{patient_id}", response_model=PatientRecord)
@@ -101,6 +153,11 @@ async def update_patient(patient_id: str, payload: PatientUpdate) -> PatientResp
         )
 
     updates = payload.model_dump(exclude_none=True)
+    # The attending doctor can also be removed, so look at whether it was sent, not just its value.
+    if "attending_doctor_id" in payload.model_fields_set:
+        doctor_id, doctor_name = _attending_doctor((payload.attending_doctor_id or "").strip())
+        updates["attending_doctor_id"] = doctor_id
+        updates["attending_doctor_name"] = doctor_name
     if not updates:
         return PatientResponse(
             patient=patient,

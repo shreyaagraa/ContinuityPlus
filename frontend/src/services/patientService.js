@@ -10,6 +10,12 @@ export async function getPatient(patientId) {
   return response.data
 }
 
+// The ID the next registration will most likely receive; the server assigns the real one on save.
+export async function getNextPatientId() {
+  const response = await api.get('/patients/next-id')
+  return response.data?.patient_id
+}
+
 export async function createPatient(payload) {
   const response = await api.post('/patients', payload)
   return response.data

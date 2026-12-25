@@ -58,13 +58,13 @@ export default function PatientSelector({
 
   return (
     <div ref={wrapperRef} className="relative">
-      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        <UserCheck className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-greige-500 dark:text-greige-400">
+        <UserCheck className="h-3.5 w-3.5 text-olive-700 dark:text-olive-400" />
         {label}
       </label>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-greige-400 dark:text-greige-500" />
         <input
           ref={inputRef}
           type="text"
@@ -86,13 +86,13 @@ export default function PatientSelector({
                 ? 'Search by ID, name, condition, or medication...'
                 : 'No patients registered — load demo data first'
           }
-          className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-9 text-sm font-medium text-slate-900 shadow-2xs transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 dark:disabled:bg-white/5"
+          className="w-full rounded-lg border border-greige-300 bg-white py-2.5 pl-9 pr-9 text-sm font-medium text-greige-900 shadow-2xs transition focus:border-olive-600 focus:outline-none focus:ring-2 focus:ring-olive-600/20 disabled:bg-greige-100 dark:border-white/10 dark:bg-white/5 dark:text-greige-100 dark:disabled:bg-white/5"
         />
         {value && (
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-greige-400 hover:text-greige-600 dark:text-greige-500 dark:hover:text-greige-300"
             aria-label="Clear selection"
           >
             <X className="h-4 w-4" />
@@ -102,7 +102,7 @@ export default function PatientSelector({
 
       {/* Selected patient preview */}
       {selectedPatient && !open && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-greige-500 dark:text-greige-400">
           {(selectedPatient.conditions || []).length > 0 && (
             <span className="rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-400">
               {selectedPatient.conditions.join(', ')}
@@ -123,9 +123,9 @@ export default function PatientSelector({
 
       {/* Dropdown */}
       {open && (
-        <ul className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-white/10 dark:bg-gray-900">
+        <ul className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-greige-200 bg-white shadow-lg dark:border-white/10 dark:bg-ink-900">
           {filtered.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
+            <li className="px-4 py-3 text-sm text-greige-500 dark:text-greige-400">
               {patients.length === 0 ? 'No patients registered' : 'No matches found'}
             </li>
           ) : (
@@ -134,18 +134,18 @@ export default function PatientSelector({
                 <button
                   type="button"
                   onClick={() => handleSelect(p.patient_id)}
-                  className={`flex w-full flex-col px-4 py-2.5 text-left transition hover:bg-teal-50 dark:hover:bg-teal-500/10 ${
-                    p.patient_id === value ? 'bg-teal-50/50 dark:bg-teal-500/5' : ''
+                  className={`flex w-full flex-col px-4 py-2.5 text-left transition hover:bg-olive-50 dark:hover:bg-olive-500/10 ${
+                    p.patient_id === value ? 'bg-olive-50/50 dark:bg-olive-500/5' : ''
                   }`}
                 >
-                  <span className="text-sm font-medium text-slate-900 dark:text-white">
-                    <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-300">
+                  <span className="text-sm font-medium text-greige-900 dark:text-white">
+                    <span className="mr-2 rounded bg-greige-100 px-1.5 py-0.5 text-xs font-bold text-greige-700 dark:bg-white/10 dark:text-greige-300">
                       {p.patient_id}
                     </span>
                     {p.full_name}
                   </span>
                   {((p.conditions || []).length > 0 || (p.allergies || []).length > 0) && (
-                    <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="mt-0.5 text-[11px] text-greige-500 dark:text-greige-400">
                       {(p.conditions || []).join(', ')}
                       {(p.conditions || []).length > 0 && (p.allergies || []).length > 0 && ' · '}
                       {(p.allergies || []).length > 0 && `Allergies: ${p.allergies.join(', ')}`}

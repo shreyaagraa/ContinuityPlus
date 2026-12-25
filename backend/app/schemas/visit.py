@@ -3,6 +3,7 @@
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.doctor import validate_doctor_id
 from app.schemas.patient import validate_patient_id
 
 
@@ -10,6 +11,7 @@ class VisitCreate(BaseModel):
     """Request schema for recording a synthetic clinical visit."""
 
     patient_id: str = Field(..., description="Synthetic patient identifier")
+    doctor_id: str | None = Field(default=None, description="Registered doctor who attended the visit")
     visit_date: str | None = Field(default=None, description="Visit date (ISO-8601 or YYYY-MM-DD)")
     visit_type: str = Field(default="follow-up", description="Visit type (e.g. intake, follow-up)")
     chief_complaint: str = Field(..., min_length=1, description="Documented reason for visit")
@@ -29,12 +31,22 @@ class VisitCreate(BaseModel):
     def _check_patient_id(cls, v: str) -> str:
         return validate_patient_id(v)
 
+    @field_validator("doctor_id")
+    @classmethod
+    def _check_doctor_id(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        return validate_doctor_id(v)
+
 
 class VisitRecord(BaseModel):
     """Stored synthetic visit record."""
 
     visit_id: str
     patient_id: str
+    doctor_id: str | None = None
+    # Name as registered when the visit was saved, so the record keeps who attended.
+    doctor_name: str | None = None
     visit_date: str | None = None
     visit_type: str
     chief_complaint: str

@@ -1,0 +1,21 @@
+// Suggestions for the specialty field; any other specialty can still be typed.
+export const SPECIALTIES = [
+  'Internal Medicine',
+  'Family Medicine',
+  'Cardiology',
+  'Dermatology',
+  'Endocrinology',
+  'Gastroenterology',
+  'General Surgery',
+  'Nephrology',
+  'Neurology',
+  'Obstetrics & Gynaecology',
+  'Ophthalmology',
+  'Orthopaedics',
+  'ENT',
+  'Paediatrics',
+  'Psychiatry',
+  'Pulmonology',
+  'Rheumatology',
+  'Urology',
+]

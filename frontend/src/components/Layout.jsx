@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   ChevronDown,
@@ -15,7 +15,9 @@ import {
   Monitor,
   RefreshCw,
   ScrollText,
+  Search,
   Settings,
+  Stethoscope,
   Sun,
   Trash2,
   Users,
@@ -28,11 +30,13 @@ import { useActivityLog } from '../contexts/ActivityLogContext'
 import { useTheme } from '../contexts/ThemeContext'
 import { patientLabel } from '../utils/patientLabel'
 import Breadcrumbs from './Breadcrumbs'
+import GlobalSearch from './GlobalSearch'
 import SafetyNotice from './SafetyNotice'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/patients', label: 'Patient Directory', icon: Users },
+  { to: '/doctors', label: 'Doctors', icon: Stethoscope },
   { to: '/visits/new', label: 'Record Visit', icon: ClipboardPlus },
   { to: '/briefs', label: 'Pre-Visit Brief', icon: FileText },
   { to: '/chat', label: 'Ask the Chart', icon: MessageSquareText },
@@ -62,6 +66,8 @@ export default function Layout() {
   const { theme, setTheme } = useTheme()
   const { addLog } = useActivityLog()
   const [showShortcuts, setShowShortcuts] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
   const fetchHealth = useCallback(async () => {
     try {
@@ -87,12 +93,19 @@ export default function Layout() {
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // Cmd+K / Ctrl+K works everywhere, including inside text fields.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((open) => !open)
+        return
+      }
       const tag = document.activeElement?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       if (e.ctrlKey || e.metaKey || e.altKey) return
 
       const shortcuts = {
-        '/': () => { e.preventDefault(); navigate('/patients', { state: { focusSearch: Date.now() } }) },
+        '/': () => { e.preventDefault(); setSearchOpen(true) },
+        'd': () => navigate('/doctors'),
         'n': () => navigate('/visits/new'),
         'b': () => navigate('/briefs'),
         'c': () => navigate('/chat'),
@@ -159,6 +172,7 @@ export default function Layout() {
           ? patientList.map((p) => patientLabel(p.patient_id, p.full_name)).join(', ')
           : `${res.patients_loaded} synthetic patients`,
         visits: `${res.visits_loaded} clinical visits across all patients`,
+        doctors: `${res.doctors_loaded ?? 0} synthetic doctors`,
         hindsightMemory: res.hindsight_retained ? 'Saved' : 'Failed to save',
         result: res.message,
       })
@@ -174,7 +188,7 @@ export default function Layout() {
       await resetDemoData()
       addLog('Demo data reset', 'demo_reset', {
         action: 'Reset Demo Data',
-        result: 'All in-memory patient and visit data cleared',
+        result: 'All in-memory patient, visit and doctor data cleared',
       })
       setConfirmReset(false)
       setDemoProgress(null)
@@ -190,8 +204,8 @@ export default function Layout() {
   const navLinkClass = ({ isActive }) =>
     `flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition ${
       isActive
-        ? 'bg-teal-50 text-teal-800 ring-1 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200'
+        ? 'bg-olive-50 text-olive-800 ring-1 ring-olive-200/80 dark:bg-olive-500/15 dark:text-olive-300 dark:ring-olive-500/30'
+        : 'text-greige-600 hover:bg-greige-100 hover:text-greige-900 dark:text-greige-400 dark:hover:bg-white/5 dark:hover:text-greige-200'
     }`
 
   const themeButtons = [
@@ -201,38 +215,38 @@ export default function Layout() {
   ]
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-gray-950 dark:text-slate-100">
+    <div className="min-h-screen bg-paper text-greige-900 print:bg-white dark:bg-ink-950 dark:text-greige-100">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-30 bg-greige-900/30 backdrop-blur-[1px] lg:hidden print:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-white/10 dark:bg-gray-900 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-greige-200 bg-white transition-transform duration-200 dark:border-white/10 dark:bg-ink-900 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5 dark:border-white/10">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white shadow-xs dark:bg-teal-600">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-greige-200 px-5 dark:border-white/10">
+          <Link to="/" className="flex items-center gap-2.5" aria-label="ContinuityPlus home page">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-olive-700 text-white shadow-xs dark:bg-olive-600">
               <Activity className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+              <p className="text-base font-bold tracking-tight text-greige-900 dark:text-white">
                 ContinuityPlus
               </p>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-500">
+              <p className="text-[11px] font-medium text-greige-500 dark:text-greige-500">
                 Every visit remembers.
               </p>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/5"
+            className="rounded-md p-1 text-greige-500 hover:bg-greige-100 dark:text-greige-400 dark:hover:bg-white/5"
             aria-label="Close navigation"
           >
             <X className="h-5 w-5" />
@@ -257,11 +271,11 @@ export default function Layout() {
         </nav>
 
         {/* Settings Panel */}
-        <div className="shrink-0 border-t border-slate-200 dark:border-white/10">
+        <div className="shrink-0 border-t border-greige-200 dark:border-white/10">
           <button
             type="button"
             onClick={() => setSettingsOpen(!settingsOpen)}
-            className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-white/5"
+            className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold text-greige-600 transition hover:bg-greige-50 dark:text-greige-400 dark:hover:bg-white/5"
           >
             <span className="flex items-center gap-2">
               <Settings className="h-4 w-4" />
@@ -271,10 +285,10 @@ export default function Layout() {
           </button>
 
           {settingsOpen && (
-            <div className="space-y-4 border-t border-slate-100 px-5 py-4 dark:border-white/10">
+            <div className="space-y-4 border-t border-greige-100 px-5 py-4 dark:border-white/10">
               {/* Theme Toggle */}
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <p className="mb-2 text-[11px] font-semibold text-greige-500 dark:text-greige-400">
                   Theme
                 </p>
                 <div className="flex gap-1">
@@ -285,8 +299,8 @@ export default function Layout() {
                       onClick={() => setTheme(value)}
                       className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition ${
                         theme === value
-                          ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
-                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
+                          ? 'bg-olive-700 text-white shadow-xs dark:bg-olive-600'
+                          : 'border border-greige-200 bg-white text-greige-600 hover:bg-greige-50 dark:border-white/10 dark:bg-white/5 dark:text-greige-300 dark:hover:bg-white/10'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -297,15 +311,15 @@ export default function Layout() {
               </div>
 
               {/* Backend Status */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+              <div className="rounded-lg border border-greige-200 bg-greige-50 p-3 dark:border-white/10 dark:bg-white/5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                  <span className="text-[11px] font-semibold text-greige-600 dark:text-greige-400">
                     Backend Status
                   </span>
                   <button
                     type="button"
                     onClick={verifyBackend}
-                    className="rounded p-1 text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                    className="rounded p-1 text-greige-500 transition hover:bg-greige-200/70 hover:text-greige-800 dark:hover:bg-white/10 dark:hover:text-greige-200"
                     title="Recheck backend health"
                   >
                     <RefreshCw
@@ -323,7 +337,7 @@ export default function Layout() {
                           : 'bg-rose-500'
                     }`}
                   />
-                  <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                  <span className="text-xs font-medium text-greige-800 dark:text-greige-200">
                     {health.status === 'connected'
                       ? `Connected ${health.detail}`
                       : health.status === 'checking'
@@ -335,7 +349,7 @@ export default function Layout() {
 
               {/* Demo Data Controls */}
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <p className="text-[11px] font-semibold text-greige-500 dark:text-greige-400">
                   Demo Data
                 </p>
 
@@ -343,7 +357,7 @@ export default function Layout() {
                   type="button"
                   onClick={handleLoadDemo}
                   disabled={demoLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-100 disabled:cursor-wait disabled:opacity-70 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-olive-300 bg-olive-50 px-3 py-2 text-xs font-semibold text-olive-800 transition hover:bg-olive-100 disabled:cursor-wait disabled:opacity-70 dark:border-olive-500/30 dark:bg-olive-500/10 dark:text-olive-300 dark:hover:bg-olive-500/20"
                 >
                   {demoLoading ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -361,19 +375,19 @@ export default function Layout() {
                     aria-valuemax={100}
                     aria-valuenow={Math.round(demoProgress.value)}
                   >
-                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-greige-200 dark:bg-white/10">
                       <div
                         className={`h-full rounded-full transition-[width,background-color] duration-300 ease-out ${
                           demoProgress.status === 'error'
                             ? 'bg-rose-500'
                             : demoProgress.status === 'done'
                               ? 'bg-emerald-500'
-                              : 'bg-teal-600 dark:bg-teal-500'
+                              : 'bg-olive-600 dark:bg-olive-500'
                         }`}
                         style={{ width: `${demoProgress.value}%` }}
                       />
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-greige-500 dark:text-greige-400">
                       <span>
                         {demoProgress.status === 'loading'
                           ? 'Saving patients & visits to memory...'
@@ -394,7 +408,7 @@ export default function Layout() {
                         success: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300',
                         warning: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300',
                         error: 'bg-rose-50 text-rose-800 dark:bg-rose-500/10 dark:text-rose-300',
-                        info: 'bg-slate-100 text-slate-700 dark:bg-white/5 dark:text-slate-300',
+                        info: 'bg-greige-100 text-greige-700 dark:bg-white/5 dark:text-greige-300',
                       }[demoBanner.tone]
                     }`}
                   >
@@ -406,7 +420,7 @@ export default function Layout() {
                   <button
                     type="button"
                     onClick={() => setConfirmReset(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-greige-200 bg-white px-3 py-2 text-xs font-semibold text-greige-600 transition hover:bg-greige-50 dark:border-white/10 dark:bg-white/5 dark:text-greige-300 dark:hover:bg-white/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Reset Demo Data
@@ -428,7 +442,7 @@ export default function Layout() {
                       <button
                         type="button"
                         onClick={() => setConfirmReset(false)}
-                        className="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                        className="flex-1 rounded-md border border-greige-300 bg-white px-2 py-1.5 text-xs font-semibold text-greige-700 hover:bg-greige-50 dark:border-white/10 dark:bg-white/5 dark:text-greige-300"
                       >
                         Cancel
                       </button>
@@ -437,7 +451,7 @@ export default function Layout() {
                 )}
               </div>
 
-              <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-500">
+              <p className="text-[10px] leading-relaxed text-greige-500 dark:text-greige-500">
                 Clinical documentation assistant for synthetic patients only. Not for diagnosis or treatment.
               </p>
             </div>
@@ -451,21 +465,30 @@ export default function Layout() {
           sidebarOpen ? 'lg:ml-68' : 'ml-0'
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8 dark:border-white/10 dark:bg-gray-900/95">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-greige-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8 dark:border-white/10 dark:bg-ink-900/95">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             {!sidebarOpen && (
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
-                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5"
+                className="rounded-lg border border-greige-200 p-2 text-greige-600 hover:bg-greige-100 dark:border-white/10 dark:text-greige-400 dark:hover:bg-white/5"
                 aria-label="Open navigation"
               >
                 <Menu className="h-5 w-5" />
               </button>
             )}
-            <p className="hidden text-xs font-medium uppercase tracking-wider text-slate-400 sm:block dark:text-slate-500">
-              Patient Continuity Agent
-            </p>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border sm:w-72 sm:flex-none border-greige-200 bg-greige-50/80 px-3 py-1.5 text-left text-sm text-greige-500 transition hover:border-greige-300 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-greige-400 dark:hover:bg-white/10"
+              aria-label="Search everything"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="flex-1 truncate">Search everything...</span>
+              <kbd className="hidden rounded border border-greige-200 bg-white px-1.5 font-mono text-[10px] font-semibold text-greige-500 sm:inline dark:border-white/10 dark:bg-transparent">
+                {isMac ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            </button>
           </div>
           <SafetyNotice compact />
         </header>
@@ -476,22 +499,26 @@ export default function Layout() {
         </main>
       </div>
 
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+
       {/* Keyboard Shortcuts Cheat Sheet */}
       {showShortcuts && (
-        <div className="fixed bottom-4 right-4 z-50 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-gray-900">
+        <div className="fixed bottom-4 right-4 z-50 w-56 rounded-xl border border-greige-200 bg-white p-4 shadow-lg dark:border-white/10 dark:bg-ink-900">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Keyboard Shortcuts</span>
+            <span className="text-xs font-semibold text-greige-700 dark:text-greige-200">Keyboard Shortcuts</span>
             <button
               type="button"
               onClick={() => setShowShortcuts(false)}
-              className="rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="rounded p-0.5 text-greige-400 hover:text-greige-600 dark:hover:text-greige-200"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="space-y-1.5 text-[11px]">
             {[
-              ['/', 'Search patients'],
+              ['/', 'Search everything'],
+              [isMac ? '⌘K' : 'Ctrl K', 'Search from anywhere'],
+              ['D', 'Doctors'],
               ['N', 'Record Visit'],
               ['B', 'Pre-Visit Brief'],
               ['C', 'Ask the Chart'],
@@ -499,8 +526,8 @@ export default function Layout() {
               ['?', 'Toggle this panel'],
             ].map(([key, desc]) => (
               <div key={key} className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{desc}</span>
-                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                <span className="text-greige-500 dark:text-greige-400">{desc}</span>
+                <kbd className="rounded border border-greige-200 bg-greige-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-greige-700 dark:border-white/10 dark:bg-white/5 dark:text-greige-300">
                   {key}
                 </kbd>
               </div>

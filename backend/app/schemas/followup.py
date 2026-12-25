@@ -11,6 +11,8 @@ class FollowUpItem(BaseModel):
     patient_name: str | None = None
     visit_id: str
     visit_date: str | None = None
+    doctor_id: str | None = None
+    doctor_name: str | None = None
     description: str
     status: str = Field(default="pending", description="pending | completed | not_applicable")
 

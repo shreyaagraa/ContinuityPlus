@@ -14,10 +14,20 @@ def validate_patient_id(value: str) -> str:
     return cleaned
 
 
-class PatientCreate(BaseModel):
-    """Request schema for creating a synthetic patient."""
+def _blank_to_none(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    return cleaned or None
 
-    patient_id: str = Field(..., description="Unique synthetic patient identifier")
+
+class PatientCreate(BaseModel):
+    """Request schema for creating a synthetic patient.
+
+    There is no patient_id field: the server assigns the next free ID, so an ID is never
+    reused, including IDs that only survive in Hindsight memory from an earlier session.
+    """
+
     full_name: str = Field(..., min_length=1, description="Synthetic patient full name")
     date_of_birth: str | None = Field(default=None, description="Synthetic date of birth (YYYY-MM-DD)")
     sex: str | None = Field(default=None, description="Documented sex")
@@ -26,15 +36,26 @@ class PatientCreate(BaseModel):
     conditions: list[str] = Field(default_factory=list, description="Documented conditions")
     phone: str | None = Field(default=None, description="Synthetic contact phone number")
     notes: str | None = Field(default=None, description="Additional baseline documentation")
+    attending_doctor_id: str | None = Field(
+        default=None, description="Registered doctor responsible for this patient's care"
+    )
     is_synthetic: bool = Field(
         default=True,
         description="Confirmation that this record contains synthetic data only",
     )
 
-    @field_validator("patient_id")
+    @field_validator("full_name")
     @classmethod
-    def _check_patient_id(cls, v: str) -> str:
-        return validate_patient_id(v)
+    def _check_full_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("full_name must not be empty")
+        return cleaned
+
+    @field_validator("attending_doctor_id")
+    @classmethod
+    def _clean_doctor_id(cls, v: str | None) -> str | None:
+        return _blank_to_none(v)
 
     @field_validator("is_synthetic")
     @classmethod
@@ -54,6 +75,8 @@ class PatientUpdate(BaseModel):
     conditions: list[str] | None = None
     phone: str | None = None
     notes: str | None = None
+    # An empty string removes the attending doctor; leaving the field out keeps it.
+    attending_doctor_id: str | None = None
 
 
 class PatientRecord(BaseModel):
@@ -68,6 +91,9 @@ class PatientRecord(BaseModel):
     conditions: list[str] = Field(default_factory=list)
     phone: str | None = None
     notes: str | None = None
+    attending_doctor_id: str | None = None
+    # Name snapshot, like visits keep: the profile still reads correctly if the doctor is gone.
+    attending_doctor_name: str | None = None
     created_at: datetime
 
 
@@ -77,6 +103,12 @@ class PatientResponse(BaseModel):
     patient: PatientRecord
     hindsight_retained: bool
     message: str
+
+
+class NextPatientIdResponse(BaseModel):
+    """The ID the next registration will receive, for display before saving."""
+
+    patient_id: str
 
 
 class PatientListResponse(BaseModel):

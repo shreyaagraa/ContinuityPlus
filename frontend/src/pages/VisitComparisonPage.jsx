@@ -42,9 +42,9 @@ const STATUS_STYLES = {
     cell: 'bg-rose-50 text-rose-950 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-100 dark:ring-rose-500/25',
   },
   unchanged: {
-    dot: 'bg-slate-400 dark:bg-slate-500',
-    pill: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/5 dark:text-slate-400 dark:ring-white/10',
-    cell: 'bg-slate-50 text-slate-700 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+    dot: 'bg-greige-400 dark:bg-greige-500',
+    pill: 'bg-greige-100 text-greige-600 ring-greige-200 dark:bg-white/5 dark:text-greige-400 dark:ring-white/10',
+    cell: 'bg-greige-50 text-greige-700 ring-greige-200 dark:bg-white/5 dark:text-greige-300 dark:ring-white/10',
   },
 }
 
@@ -93,7 +93,7 @@ function CountSummary({ counts, labels }) {
   const parts = STATUS_KEYS.filter((k) => counts[k] > 0)
   if (parts.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-greige-500 dark:text-greige-400">
       {parts.map((k) => (
         <span key={k} className="inline-flex items-center gap-1.5">
           <span className={`h-1.5 w-1.5 rounded-full ${STATUS_STYLES[k].dot}`} />
@@ -108,20 +108,20 @@ function Section({ id, icon: Icon, title, summary, footer, children }) {
   return (
     <section
       id={id}
-      className="scroll-mt-24 rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-white/10 dark:bg-gray-900"
+      className="scroll-mt-24 rounded-xl border border-greige-200 bg-white shadow-2xs dark:border-white/10 dark:bg-ink-900"
     >
-      <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+      <div className="flex flex-col gap-2 border-b border-greige-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-400">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-olive-50 text-olive-700 dark:bg-olive-500/15 dark:text-olive-400">
             <Icon className="h-4 w-4" />
           </span>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
+          <h2 className="text-sm font-bold text-greige-900 dark:text-white">{title}</h2>
         </div>
         {summary}
       </div>
       <div className="px-5 py-4">{children}</div>
       {footer && (
-        <div className="border-t border-slate-100 px-5 py-3 text-xs leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
+        <div className="border-t border-greige-100 px-5 py-3 text-xs leading-relaxed text-greige-500 dark:border-white/10 dark:text-greige-400">
           {footer}
         </div>
       )}
@@ -131,7 +131,7 @@ function Section({ id, icon: Icon, title, summary, footer, children }) {
 
 function ColumnHeadings({ earlierLabel, laterLabel }) {
   return (
-    <div className="mb-2 hidden grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_12rem] items-center gap-3 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:grid">
+    <div className="mb-2 hidden grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_12rem] items-center gap-3 px-1 text-[11px] font-semibold text-greige-500 sm:grid">
       <span>{earlierLabel}</span>
       <span />
       <span>{laterLabel}</span>
@@ -143,15 +143,15 @@ function ColumnHeadings({ earlierLabel, laterLabel }) {
 function DiffCell({ text, tone, side }) {
   if (!text) {
     return (
-      <div className="rounded-lg px-3 py-2 text-xs italic text-slate-400 border border-dashed border-slate-200 dark:border-white/10 dark:text-slate-500">
-        <span className="mr-1 font-semibold not-italic text-slate-400 sm:hidden">{side}:</span>
+      <div className="rounded-lg px-3 py-2 text-xs italic text-greige-400 border border-dashed border-greige-200 dark:border-white/10 dark:text-greige-500">
+        <span className="mr-1 font-semibold not-italic text-greige-400 sm:hidden">{side}:</span>
         Not listed
       </div>
     )
   }
   return (
     <div className={`rounded-lg px-3 py-2 text-sm ring-1 ring-inset ${STATUS_STYLES[tone].cell}`}>
-      <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide opacity-60 sm:hidden">{side}:</span>
+      <span className="mr-1 text-[11px] font-semibold opacity-60 sm:hidden">{side}:</span>
       {text}
     </div>
   )
@@ -160,10 +160,10 @@ function DiffCell({ text, tone, side }) {
 function ListDiff({ rows, kind, onlyDiffs, earlierLabel, laterLabel }) {
   const visible = onlyDiffs ? rows.filter((r) => r.status !== 'unchanged') : rows
   if (rows.length === 0) {
-    return <p className="text-sm italic text-slate-400 dark:text-slate-500">Not documented in either visit.</p>
+    return <p className="text-sm italic text-greige-400 dark:text-greige-500">Not documented in either visit.</p>
   }
   if (visible.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">No differences — all items unchanged.</p>
+    return <p className="text-sm text-greige-500 dark:text-greige-400">No differences — all items unchanged.</p>
   }
   return (
     <div>
@@ -175,12 +175,12 @@ function ListDiff({ rows, kind, onlyDiffs, earlierLabel, laterLabel }) {
           return (
             <li
               key={`${row.status}-${idx}`}
-              className={`grid items-center gap-2 border-b border-slate-100 pb-3 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_12rem] sm:gap-3 sm:border-0 sm:pb-0 dark:border-white/5 ${
+              className={`grid items-center gap-2 border-b border-greige-100 pb-3 last:border-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_12rem] sm:gap-3 sm:border-0 sm:pb-0 dark:border-white/5 ${
                 row.status === 'unchanged' ? 'opacity-75' : ''
               }`}
             >
               <DiffCell text={row.before} tone={beforeTone} side="Earlier" />
-              <ArrowRight className="hidden h-4 w-4 text-slate-300 sm:block dark:text-slate-600" />
+              <ArrowRight className="hidden h-4 w-4 text-greige-300 sm:block dark:text-greige-600" />
               <DiffCell text={row.after} tone={afterTone} side="Later" />
               <div className="sm:text-right">
                 <StatusPill status={row.status} label={LIST_LABELS[kind][row.status]} />
@@ -211,11 +211,11 @@ function TextBlock({ title, result, earlierLabel, laterLabel, onlyDiffs }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</h3>
+        <h3 className="text-xs font-semibold text-greige-500 dark:text-greige-400">{title}</h3>
         {result.status !== 'empty' && <StatusPill status={result.status} label={TEXT_LABELS[result.status]} />}
       </div>
       {result.status === 'empty' ? (
-        <p className="text-sm italic text-slate-400 dark:text-slate-500">Not documented in either visit.</p>
+        <p className="text-sm italic text-greige-400 dark:text-greige-500">Not documented in either visit.</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {[
@@ -224,15 +224,15 @@ function TextBlock({ title, result, earlierLabel, laterLabel, onlyDiffs }) {
           ].map((side) => (
             <div
               key={side.label}
-              className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.03]"
+              className="rounded-lg border border-greige-200 bg-greige-50/60 p-3 dark:border-white/10 dark:bg-white/[0.03]"
             >
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{side.label}</p>
+              <p className="mb-1.5 text-[11px] font-semibold text-greige-500">{side.label}</p>
               {side.text ? (
-                <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                <p className="text-sm leading-relaxed text-greige-800 dark:text-greige-200">
                   {side.tokens ? <Tokens tokens={side.tokens} tone={side.tone} /> : side.text}
                 </p>
               ) : (
-                <p className="text-sm italic text-slate-400 dark:text-slate-500">Not documented</p>
+                <p className="text-sm italic text-greige-400 dark:text-greige-500">Not documented</p>
               )}
             </div>
           ))}
@@ -252,44 +252,44 @@ function DirectionIcon({ direction }) {
 function MeasurementsTable({ rows, onlyDiffs, earlierLabel, laterLabel }) {
   const visible = onlyDiffs ? rows.filter((r) => r.status !== 'unchanged') : rows
   if (visible.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">No differences — all measurements unchanged.</p>
+    return <p className="text-sm text-greige-500 dark:text-greige-400">No differences — all measurements unchanged.</p>
   }
   const cell = (value, unit) =>
     value ? (
-      <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
+      <span className="font-semibold tabular-nums text-greige-900 dark:text-white">
         {value}
-        {unit && <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">{unit}</span>}
+        {unit && <span className="ml-1 text-xs font-normal text-greige-500 dark:text-greige-400">{unit}</span>}
       </span>
     ) : (
-      <span className="text-xs italic text-slate-400 dark:text-slate-500">Not recorded</span>
+      <span className="text-xs italic text-greige-400 dark:text-greige-500">Not recorded</span>
     )
 
   return (
     <div className="-mx-5 overflow-x-auto px-5">
       <table className="w-full min-w-[34rem] text-sm">
         <thead>
-          <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <tr className="text-left text-[11px] font-semibold text-greige-500">
             <th className="pb-2 pr-3 font-semibold">Measurement</th>
             <th className="pb-2 pr-3 font-semibold">{earlierLabel}</th>
             <th className="pb-2 pr-3 font-semibold">{laterLabel}</th>
             <th className="pb-2 text-right font-semibold">Change</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+        <tbody className="divide-y divide-greige-100 dark:divide-white/5">
           {visible.map((row) => (
             <tr key={row.key} className={row.status === 'unchanged' ? 'opacity-75' : ''}>
-              <td className="py-2.5 pr-3 font-medium text-slate-700 dark:text-slate-300">{row.label}</td>
+              <td className="py-2.5 pr-3 font-medium text-greige-700 dark:text-greige-300">{row.label}</td>
               <td className="py-2.5 pr-3">{cell(row.before, row.before ? row.unit : '')}</td>
               <td className="py-2.5 pr-3">{cell(row.after, row.after ? row.unit : '')}</td>
               <td className="py-2.5 text-right">
                 {row.status === 'added' && <StatusPill status="added" label="Only in later visit" />}
                 {row.status === 'removed' && <StatusPill status="removed" label="Not re-recorded" />}
                 {(row.status === 'changed' || row.status === 'unchanged') && (
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-greige-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-greige-700 dark:bg-white/10 dark:text-greige-200">
                     <DirectionIcon direction={row.direction} />
                     {row.delta}
                     {row.unit && row.status === 'changed' && row.direction !== null && (
-                      <span className="font-normal text-slate-500 dark:text-slate-400">{row.unit}</span>
+                      <span className="font-normal text-greige-500 dark:text-greige-400">{row.unit}</span>
                     )}
                   </span>
                 )}
@@ -304,18 +304,23 @@ function MeasurementsTable({ rows, onlyDiffs, earlierLabel, laterLabel }) {
 
 function VisitCard({ role, visit, number, total }) {
   return (
-    <div className="h-full rounded-xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-gray-900">
+    <div className="h-full rounded-xl border border-greige-200 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-ink-900">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">{role} visit</span>
-        <span className="text-[11px] font-medium text-slate-400">
+        <span className="text-[11px] font-bold text-olive-700 dark:text-olive-400">{role} visit</span>
+        <span className="text-[11px] font-medium text-greige-400">
           Visit {number} of {total}
         </span>
       </div>
-      <p className="mt-1.5 text-lg font-bold tracking-tight text-slate-900 dark:text-white">{formatVisitDate(visit)}</p>
-      <p className="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-300">{visit.chief_complaint}</p>
-      <span className="mt-2 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-400">
-        {visit.visit_type}
-      </span>
+      <p className="mt-1.5 text-lg font-bold tracking-tight text-greige-900 dark:text-white">{formatVisitDate(visit)}</p>
+      <p className="mt-0.5 text-sm font-medium text-greige-700 dark:text-greige-300">{visit.chief_complaint}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="inline-block rounded-full bg-greige-100 px-2 py-0.5 text-[11px] font-medium text-greige-600 dark:bg-white/10 dark:text-greige-400">
+          {visit.visit_type}
+        </span>
+        {visit.doctor_name && (
+          <span className="text-xs text-greige-500 dark:text-greige-400">{visit.doctor_name}</span>
+        )}
+      </div>
     </div>
   )
 }
@@ -327,17 +332,17 @@ function GlanceTile({ icon: Icon, label, kind, counts, labels, documented, onCli
     <button
       type="button"
       onClick={onClick}
-      className="group rounded-xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition hover:border-teal-300 hover:shadow-xs dark:border-white/10 dark:bg-gray-900 dark:hover:border-teal-500/40"
+      className="group rounded-xl border border-greige-200 bg-white p-4 text-left shadow-2xs transition hover:border-olive-300 hover:shadow-xs dark:border-white/10 dark:bg-ink-900 dark:hover:border-olive-500/40"
     >
-      <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-        <Icon className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+      <div className="flex items-center gap-2 text-xs font-semibold text-greige-500 dark:text-greige-400">
+        <Icon className="h-3.5 w-3.5 text-olive-700 dark:text-olive-400" />
         {label}
       </div>
       {documented ? (
         <>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-2 text-2xl font-bold tabular-nums text-greige-900 dark:text-white">
             {n}
-            <span className="ml-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="ml-1.5 text-xs font-medium text-greige-500 dark:text-greige-400">
               {n === 1 ? 'difference' : 'differences'}
             </span>
           </p>
@@ -345,12 +350,12 @@ function GlanceTile({ icon: Icon, label, kind, counts, labels, documented, onCli
             {n > 0 || breakdown.changed > 0 ? (
               <CountSummary counts={breakdown} labels={labels} />
             ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400">Everything unchanged</p>
+              <p className="text-xs text-greige-500 dark:text-greige-400">Everything unchanged</p>
             )}
           </div>
         </>
       ) : (
-        <p className="mt-2 text-sm italic text-slate-400 dark:text-slate-500">Not documented</p>
+        <p className="mt-2 text-sm italic text-greige-400 dark:text-greige-500">Not documented</p>
       )}
     </button>
   )
@@ -364,7 +369,7 @@ function Legend() {
     ['unchanged', 'Unchanged'],
   ]
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-greige-500 dark:text-greige-400">
       {items.map(([k, label]) => (
         <span key={k} className="inline-flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${STATUS_STYLES[k].dot}`} />
@@ -376,7 +381,7 @@ function Legend() {
 }
 
 const selectClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]'
+  'w-full rounded-lg border border-greige-300 bg-white px-3 py-2 text-sm text-greige-900 focus:border-olive-600 focus:outline-none focus:ring-2 focus:ring-olive-600/20 dark:border-white/10 dark:bg-white/5 dark:text-white dark:[color-scheme:dark]'
 
 export default function VisitComparisonPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -500,14 +505,14 @@ export default function VisitComparisonPage() {
           {patientId && (
             <Link
               to={`/patients/${encodeURIComponent(patientId)}`}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-greige-500 hover:text-greige-800 dark:text-greige-400 dark:hover:text-greige-200"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to {patient ? patient.full_name : `Patient ${patientId}`}
             </Link>
           )}
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Compare Visits</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-greige-900 dark:text-white">Compare Visits</h1>
+          <p className="mt-1 text-sm text-greige-600 dark:text-greige-400">
             See exactly what changed in the documentation between two visits for the same patient.
           </p>
         </div>
@@ -520,7 +525,7 @@ export default function VisitComparisonPage() {
       />
 
       {/* Controls */}
-      <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-gray-900">
+      <div className="space-y-4 rounded-xl border border-greige-200 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-ink-900">
         <PatientSelector
           patients={patients}
           value={patientId}
@@ -532,7 +537,7 @@ export default function VisitComparisonPage() {
           <>
             <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <label className="mb-1.5 block text-xs font-semibold text-greige-500 dark:text-greige-400">
                   Earlier visit
                 </label>
                 <select
@@ -548,13 +553,13 @@ export default function VisitComparisonPage() {
                 </select>
               </div>
               <div className="hidden flex-col items-center pb-1.5 sm:flex">
-                <span className="mb-1 whitespace-nowrap text-[11px] font-semibold text-slate-400">
+                <span className="mb-1 whitespace-nowrap text-[11px] font-semibold text-greige-400">
                   {result.days === 0 ? 'Same day' : `${result.days} ${result.days === 1 ? 'day' : 'days'}`}
                 </span>
-                <ArrowRight className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                <ArrowRight className="h-4 w-4 text-olive-600 dark:text-olive-400" />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <label className="mb-1.5 block text-xs font-semibold text-greige-500 dark:text-greige-400">
                   Later visit
                 </label>
                 <select
@@ -571,11 +576,11 @@ export default function VisitComparisonPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+            <div className="flex flex-col gap-3 border-t border-greige-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
               <div className="flex flex-wrap items-center gap-2">
                 {visits.length >= 3 && (
                   <>
-                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Quick pick:</span>
+                    <span className="text-xs font-medium text-greige-500 dark:text-greige-400">Quick pick:</span>
                     {[
                       { label: 'Latest two visits', a: visits.length - 2, b: visits.length - 1 },
                       { label: 'First vs latest', a: 0, b: visits.length - 1 },
@@ -588,8 +593,8 @@ export default function VisitComparisonPage() {
                           onClick={() => selectPair(preset.a, preset.b)}
                           className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset transition ${
                             active
-                              ? 'bg-teal-50 text-teal-800 ring-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/40'
-                              : 'text-slate-600 ring-slate-300 hover:bg-slate-50 dark:text-slate-300 dark:ring-white/15 dark:hover:bg-white/5'
+                              ? 'bg-olive-50 text-olive-800 ring-olive-300 dark:bg-olive-500/15 dark:text-olive-300 dark:ring-olive-500/40'
+                              : 'text-greige-600 ring-greige-300 hover:bg-greige-50 dark:text-greige-300 dark:ring-white/15 dark:hover:bg-white/5'
                           }`}
                         >
                           {preset.label}
@@ -604,11 +609,11 @@ export default function VisitComparisonPage() {
                 role="switch"
                 aria-checked={onlyDiffs}
                 onClick={() => setOnlyDiffs((v) => !v)}
-                className="inline-flex items-center gap-2.5 self-start text-sm font-medium text-slate-700 sm:self-auto dark:text-slate-300"
+                className="inline-flex items-center gap-2.5 self-start text-sm font-medium text-greige-700 sm:self-auto dark:text-greige-300"
               >
                 <span
                   className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
-                    onlyDiffs ? 'bg-teal-600 dark:bg-teal-500' : 'bg-slate-300 dark:bg-white/15'
+                    onlyDiffs ? 'bg-olive-600 dark:bg-olive-500' : 'bg-greige-300 dark:bg-white/15'
                   }`}
                 >
                   <span
@@ -626,10 +631,10 @@ export default function VisitComparisonPage() {
 
       {/* Empty / loading states */}
       {!patientId && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-10 text-center dark:border-white/10 dark:bg-gray-900/50">
-          <GitCompareArrows className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
-          <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">Select a patient to begin</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-dashed border-greige-300 bg-white/70 p-10 text-center dark:border-white/10 dark:bg-ink-900/50">
+          <GitCompareArrows className="mx-auto h-10 w-10 text-greige-300 dark:text-greige-600" />
+          <p className="mt-2 text-sm font-semibold text-greige-700 dark:text-greige-300">Select a patient to begin</p>
+          <p className="mt-1 text-xs text-greige-500 dark:text-greige-400">
             Patients with two or more documented visits can be compared side by side.
           </p>
         </div>
@@ -639,27 +644,27 @@ export default function VisitComparisonPage() {
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             {[1, 2].map((i) => (
-              <div key={i} className="h-32 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />
+              <div key={i} className="h-32 animate-pulse rounded-xl bg-greige-100 dark:bg-white/5" />
             ))}
           </div>
-          <div className="h-48 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />
+          <div className="h-48 animate-pulse rounded-xl bg-greige-100 dark:bg-white/5" />
         </div>
       )}
 
       {patientId && !loadingVisits && !error && visits.length < 2 && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-10 text-center dark:border-white/10 dark:bg-gray-900/50">
-          <GitCompareArrows className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
-          <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+        <div className="rounded-xl border border-dashed border-greige-300 bg-white/70 p-10 text-center dark:border-white/10 dark:bg-ink-900/50">
+          <GitCompareArrows className="mx-auto h-10 w-10 text-greige-300 dark:text-greige-600" />
+          <p className="mt-2 text-sm font-semibold text-greige-700 dark:text-greige-300">
             {visits.length === 0
               ? `No visits documented for ${patient?.full_name || patientId} yet`
               : `${patient?.full_name || patientId} has only one documented visit`}
           </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-greige-500 dark:text-greige-400">
             At least two visits are needed to compare. Record another visit to see what changed.
           </p>
           <Link
             to={`/visits/new?patientId=${encodeURIComponent(patientId)}`}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-olive-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-olive-800 dark:bg-olive-600 dark:hover:bg-olive-500"
           >
             <ClipboardPlus className="h-4 w-4" />
             Record Visit
@@ -673,7 +678,7 @@ export default function VisitComparisonPage() {
           <div className="grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <VisitCard role="Earlier" visit={earlier} number={earlierIdx + 1} total={visits.length} />
             <div className="flex items-center justify-center md:flex-col md:px-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 ring-1 ring-inset ring-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-olive-50 px-3 py-1 text-xs font-semibold text-olive-800 ring-1 ring-inset ring-olive-200 dark:bg-olive-500/15 dark:text-olive-300 dark:ring-olive-500/30">
                 {result.days === 0 ? 'Same day' : `${result.days} ${result.days === 1 ? 'day' : 'days'} later`}
                 <ArrowRight className="h-3.5 w-3.5 rotate-90 md:rotate-0" />
               </span>
@@ -682,9 +687,9 @@ export default function VisitComparisonPage() {
           </div>
 
           {/* At a glance */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+          <div className="rounded-xl border border-greige-200 bg-greige-50/60 p-4 dark:border-white/10 dark:bg-white/[0.02]">
             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <p className="text-sm font-semibold text-greige-800 dark:text-greige-200">
                 {result.totalDifferences === 0
                   ? 'No documented differences between these visits'
                   : `${result.totalDifferences} documented ${result.totalDifferences === 1 ? 'difference' : 'differences'}`}
@@ -729,7 +734,7 @@ export default function VisitComparisonPage() {
           </div>
 
           {nothingVisible && (
-            <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+            <div className="rounded-xl border border-dashed border-greige-300 p-8 text-center text-sm text-greige-500 dark:border-white/10 dark:text-greige-400">
               Nothing to show — turn off &ldquo;Show only differences&rdquo; to see the full documentation.
             </div>
           )}
@@ -813,7 +818,7 @@ export default function VisitComparisonPage() {
                 <>
                   &ldquo;No longer listed&rdquo; means the item wasn&rsquo;t re-documented at the later visit. It may have been
                   completed — confirm on the{' '}
-                  <Link to="/follow-ups" className="font-semibold text-teal-700 hover:underline dark:text-teal-400">
+                  <Link to="/follow-ups" className="font-semibold text-olive-700 hover:underline dark:text-olive-400">
                     Follow-ups
                   </Link>{' '}
                   page.
@@ -837,7 +842,7 @@ export default function VisitComparisonPage() {
               title="Clinical notes"
               summary={
                 notesDiffs > 0 ? (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-greige-500 dark:text-greige-400">
                     {notesDiffs} {notesDiffs === 1 ? 'section' : 'sections'} updated
                   </span>
                 ) : null
