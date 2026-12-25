@@ -59,12 +59,12 @@ const STEPS = [
 ]
 
 const MEMORY_POINTS = [
-  [Tags, 'One patient at a time', 'Strict per-patient tags, checked twice. No history leaks between patients.'],
-  [Layers, 'One copy per record', 'Re-saving replaces a record’s memory. No duplicates, no conflicts.'],
-  [UserRoundCheck, 'Profiles are not visits', 'Saved without a date, so registration day never reads as a visit.'],
-  [AlertTriangle, 'Nothing recalled, nothing invented', 'No memories means the model is not called. You get “Not documented”.'],
-  [KeyRound, 'IDs never reused', 'New patients never inherit an old patient’s memory.'],
-  [BookOpenCheck, 'You see what it saw', 'Every brief and answer carries its memory trace.'],
+  [Tags, 'One patient at a time', 'Strict tags, checked twice, so histories never mix.'],
+  [Layers, 'One copy per record', 'Re-saving replaces the old memory, so no duplicates.'],
+  [UserRoundCheck, 'Profiles are not visits', 'Saved undated, so registering never reads as a visit.'],
+  [AlertTriangle, 'Nothing invented', 'With no memories, the answer is “Not documented”.'],
+  [KeyRound, 'IDs never reused', 'New patients never inherit someone else’s memory.'],
+  [BookOpenCheck, 'You see what it saw', 'Every brief and answer comes with its memory trace.'],
 ]
 
 const COMPARISON = [
@@ -135,13 +135,13 @@ function DemoButton({ size = 'md' }) {
 
 function SectionHeading({ eyebrow, title, children, inverted = false }) {
   return (
-    <div className="max-w-2xl">
+    <div>
       <p className={`text-sm font-semibold ${inverted ? 'text-olive-300' : 'text-olive-700 dark:text-olive-400'}`}>{eyebrow}</p>
-      <h2 className={`mt-2 text-3xl font-semibold tracking-tight sm:text-4xl ${inverted ? 'text-white' : 'text-greige-900 dark:text-white'}`}>
+      <h2 className={`mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl ${inverted ? 'text-white' : 'text-greige-900 dark:text-white'}`}>
         {title}
       </h2>
       {children && (
-        <p className={`mt-3 text-base leading-relaxed ${inverted ? 'text-olive-100/80' : 'text-greige-600 dark:text-greige-400'}`}>
+        <p className={`mt-3 text-base leading-relaxed text-pretty ${inverted ? 'text-olive-100/80' : 'text-greige-600 dark:text-greige-400'}`}>
           {children}
         </p>
       )}
@@ -316,8 +316,7 @@ export default function LandingPage() {
                   <IconBadge icon={icon} />
                   <div>
                     <p className="font-semibold text-greige-900 dark:text-white">
-                      <span className="mr-1.5 text-greige-400">{i + 1}.</span>
-                      {title}
+                      {i + 1}. {title}
                     </p>
                     <p className="mt-1 text-sm leading-snug text-greige-600 dark:text-greige-400">{body}</p>
                   </div>
@@ -330,7 +329,7 @@ export default function LandingPage() {
         {/* Memory: the highlighted section */}
         <section id="memory" className="scroll-mt-16 bg-olive-950 text-greige-100 dark:border-y dark:border-olive-500/25">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+            <div>
               <SectionHeading eyebrow="The memory layer" title="Memory is the heart of ContinuityPlus." inverted>
                 Built on{' '}
                 <a
@@ -343,7 +342,7 @@ export default function LandingPage() {
                 </a>
                 . Each record is written once, tagged to one patient, and recalled only for that patient.
               </SectionHeading>
-              <p className="flex shrink-0 items-center gap-2 self-start rounded-full bg-olive-300/10 px-3.5 py-1.5 font-mono text-xs text-olive-200 ring-1 ring-olive-300/25 lg:self-auto">
+              <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-olive-300/10 px-3.5 py-1.5 font-mono text-xs text-olive-200 ring-1 ring-olive-300/25">
                 <Tags className="h-3.5 w-3.5" />
                 tags = [&quot;patient:P003&quot;] · all_strict
               </p>
@@ -373,21 +372,19 @@ export default function LandingPage() {
             </ol>
 
             {/* Safeguards + trace */}
-            <div className="mt-14 grid gap-10 lg:grid-cols-[1.35fr_1fr]">
-              <div>
-                <h3 className="text-lg font-semibold text-white">Six safeguards that keep recall clean</h3>
-                <ul className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
-                  {MEMORY_POINTS.map(([icon, title, body]) => (
-                    <li key={title} className="flex gap-3.5">
-                      <IconBadge icon={icon} inverted />
-                      <div>
-                        <p className="font-semibold text-white">{title}</p>
-                        <p className="mt-1 text-sm leading-snug text-olive-100/70">{body}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <h3 className="mt-14 text-lg font-semibold text-white">Six safeguards that keep recall clean</h3>
+            <div className="mt-5 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+              <ul className="grid auto-rows-fr gap-3 sm:grid-cols-2">
+                {MEMORY_POINTS.map(([icon, title, body]) => (
+                  <li key={title} className="flex items-center gap-3.5 rounded-xl border border-olive-300/20 bg-white/[0.04] p-4">
+                    <IconBadge icon={icon} inverted />
+                    <div>
+                      <p className="font-semibold text-white">{title}</p>
+                      <p className="mt-1 text-sm leading-snug text-olive-100/70">{body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
               <MemoryTracePreview />
             </div>
           </div>
@@ -395,8 +392,8 @@ export default function LandingPage() {
 
         {/* Compared with traditional systems */}
         <section id="compare" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-20 sm:px-8">
-          <SectionHeading eyebrow="Compared" title="Where it beats a traditional hospital record system.">
-            Record systems store notes. ContinuityPlus remembers what those notes mean for the next visit.
+          <SectionHeading eyebrow="Compared" title="Hospital records store notes. ContinuityPlus remembers.">
+            Seven everyday tasks where it beats a traditional record system, from preparing a follow-up to writing a prescription.
           </SectionHeading>
           <div className="mt-10 overflow-hidden rounded-xl border border-greige-200 bg-white dark:border-white/10 dark:bg-ink-900">
             <div className="hidden grid-cols-[1fr_1.1fr_1.3fr] gap-4 border-b border-greige-200 bg-greige-50 px-5 py-3 text-xs font-semibold text-greige-600 md:grid dark:border-white/10 dark:bg-white/5 dark:text-greige-400">
@@ -480,16 +477,16 @@ export default function LandingPage() {
                 <SunMoon className="h-5 w-5 text-olive-700 dark:text-olive-400" />
                 <p className="mt-3 font-semibold text-greige-900 dark:text-white">Light and dark themes</p>
                 <p className="mt-1 text-sm leading-snug text-greige-600 dark:text-greige-400">
-                  Or follow the system. <span className="font-medium text-olive-700 dark:text-olive-400">Click to try it.</span>
+                  Or follow the system. <span className="font-medium whitespace-nowrap text-olive-700 dark:text-olive-400">Click to try it.</span>
                 </p>
               </button>
               <div className="rounded-xl border border-greige-200 p-5 dark:border-white/10">
                 <Keyboard className="h-5 w-5 text-olive-700 dark:text-olive-400" />
                 <p className="mt-3 font-semibold text-greige-900 dark:text-white">Keyboard shortcuts</p>
-                <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Keyboard shortcuts">
+                <ul className="mt-2 flex gap-1" aria-label="Keyboard shortcuts">
                   {SHORTCUTS.map(([key, label]) => (
-                    <li key={key} title={label}>
-                      <kbd className="inline-flex min-w-6 justify-center rounded border border-greige-300 bg-greige-50 px-1.5 py-0.5 font-mono text-[11px] text-greige-700 dark:border-white/15 dark:bg-white/5 dark:text-greige-300">
+                    <li key={key} title={label} className="max-w-8 flex-1">
+                      <kbd className="flex justify-center rounded border border-greige-300 bg-greige-50 py-0.5 font-mono text-[11px] text-greige-700 dark:border-white/15 dark:bg-white/5 dark:text-greige-300">
                         {key}
                       </kbd>
                     </li>
