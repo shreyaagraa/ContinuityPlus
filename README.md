@@ -147,7 +147,8 @@ ContinuityPlus pairs **patient-isolated long-term memory** with **constrained do
 - **Validation & Config:** Pydantic 2, Pydantic Settings, python-dotenv
 - **Long-Term Memory:** `hindsight-client` (Hindsight Cloud)
 - **LLM Inference:** `groq` (`AsyncGroq`), default model `openai/gpt-oss-120b`
-- **Session Storage (MVP):** in-memory Python dictionaries
+- **Database:** Supabase (hosted PostgreSQL 17), `asyncpg` connection pool
+- **Session Cache:** in-memory Python dictionaries (backed by the database when `DATABASE_URL` is set)
 
 ---
 
@@ -197,7 +198,8 @@ ContinuityPlus/
 ├── backend/
 │   ├── app/
 │   │   ├── config.py              # Settings loaded from .env
-│   │   ├── doctor_store.py        # In-memory doctor registry shared by several routes
+│   │   ├── doctor_store.py        # Doctor registry cache shared by several routes
+│   ├── database.py            # Async connection pool for Supabase Postgres
 │   │   ├── main.py                # FastAPI app, CORS, routers, /health
 │   │   ├── routes/
 │   │   │   ├── briefs.py          # POST /briefs
@@ -301,6 +303,7 @@ Open `http://localhost:5173` for the landing page, then click **View demo** (or 
 
 | Variable | Required | Purpose | Example |
 | :--- | :--- | :--- | :--- |
+| `DATABASE_URL` | No | Supabase Postgres connection (transaction pooler) | `postgresql://user:pass@host:6543/postgres` |
 | `GROQ_API_KEY` | Yes | API key for Groq | `your_groq_api_key_here` |
 | `GROQ_MODEL` | No | Groq chat model ID | `openai/gpt-oss-120b` (default) |
 | `HINDSIGHT_API_KEY` | Yes | API key for Hindsight Cloud | `your_hindsight_api_key_here` |
@@ -389,11 +392,11 @@ See [docs/screenshots.md](docs/screenshots.md). The dashboard image there predat
 
 ## Current Limitations
 
-1. **In-Memory Session Data:** patients, visits and follow-up statuses live in the backend process. On every start (including auto-reload after a code change), the demo patients and visits are re-added automatically. Anything else created in the session, and all follow-up status changes, is cleared. On serverless hosting such as Vercel this can happen between any two requests (see [Deployment](#deployment)).
+1. **Data Persistence:** when `DATABASE_URL` is set, patients, doctors, visits and follow-up statuses are stored in Supabase Postgres and survive restarts. Without it, the app falls back to in-memory dictionaries — data lasts only for the backend process. Demo data is seeded into the database on every start (using `ON CONFLICT DO NOTHING`, so it never duplicates).
 2. **Long-Term Memory Outlives Sessions:** anything saved to Hindsight stays there after **Reset** or a restart, so briefs and chat keep remembering it. Avoid recording throwaway test visits for the demo patients. For the same reason, a registered patient's ID stays used: the next patient gets the following ID even after a restart.
 3. **Browser-Local Activity Log:** the Activity Log is stored in the browser's `localStorage`. It is per device and is not a server-side audit trail.
-4. **No Database or Authentication:** PostgreSQL persistence and clinician login are not implemented.
-5. **Doctors Are Session Data:** demo doctors come back on every start, but doctors registered by hand are lost when the backend restarts, like other session data. The demo patients and visits only carry their doctors in Hindsight memory after **Settings → Load Demo Data** re-saves them. There are no logins, so a doctor profile is a record, not an account.
+4. **No Authentication:** clinician login is not implemented.
+5. **No Logins:** a doctor profile is a record, not an account. There are no logins.
 6. **Prescriptions Are Print-Only:** prescriptions are not stored and are not sent to any pharmacy. The medicine list is a short curated list of common generics, not a drug formulary, and has no interaction or dose checking.
 7. **No Automated Tests:** the production build and lint are verified, but there are no backend `pytest` or browser E2E suites yet.
 
@@ -403,7 +406,7 @@ See [docs/screenshots.md](docs/screenshots.md). The dashboard image there predat
 
 *Planned (not yet implemented):*
 
-- **Persistent Storage:** PostgreSQL with async SQLAlchemy and Alembic migrations, including saved prescriptions.
+- **Saved Prescriptions:** prescriptions stored in the database and linked to visits.
 - **Care Team:** doctor logins, clinic schedules and referrals between doctors.
 - **Pharmacy and Scheduling:** pharmacy hand-off for prescriptions, surgeon and nurse roles, and scheduled procedures.
 - **Authentication & RBAC:** clinician login, role-based access, and a server-side audit trail.
@@ -433,10 +436,10 @@ Every push to `main` triggers a new deployment.
 
 **Setup checklist:**
 
-1. In the Vercel project's environment variables, add the backend variables from [Environment Variables](#environment-variables): `GROQ_API_KEY`, `GROQ_MODEL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK_ID` and `HINDSIGHT_BASE_URL`. Then redeploy.
+1. In the Vercel project's environment variables, add the backend variables from [Environment Variables](#environment-variables): `DATABASE_URL` (transaction-pooler string from Supabase), `GROQ_API_KEY`, `GROQ_MODEL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK_ID` and `HINDSIGHT_BASE_URL`. Then redeploy.
 2. After deploying, open `<your-vercel-url>/api/health`. It should return `{"status":"ok",...}`.
 
-> **In-memory data on serverless:** the backend keeps session data in memory, and Vercel runs Python as short-lived serverless functions. Every new instance starts with the demo patients and visits, so the Dashboard, Directory, Compare Visits and Follow-ups always have data, and briefs and Ask the Chart read from Hindsight. Anything changed on the hosted site, such as new patients, new visits, profile edits or follow-up statuses, can disappear between requests. Use a local or always-on backend (for example Render, Railway or Fly.io) to demo those features reliably.
+> **Supabase on Vercel:** add `DATABASE_URL` to the Vercel project's environment variables (use the transaction-pooler connection string). With it set, every change — new patients, visits, profile edits, follow-up statuses — is saved to Supabase and survives serverless cold starts. Demo data is seeded on every start but never duplicates. The free Supabase tier pauses after a period of inactivity: open the Supabase dashboard before a demo to make sure the project is awake.
 
 ### Other hosts
 

@@ -1,15 +1,28 @@
 """FastAPI application entrypoint for ContinuityPlus API."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.database import close_pool, ensure_tables
 from app.routes import briefs, chat, demo, doctors, followups, memory, patients, search, visits
 from app.services.groq_service import GroqServiceError
 from app.services.hindsight_service import HindsightServiceError
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await ensure_tables()
+    if settings.SEED_DEMO_DATA:
+        await demo.seed_demo_to_db()
+    yield
+    await close_pool()
+
 
 app = FastAPI(
     title="ContinuityPlus API",
@@ -18,6 +31,7 @@ app = FastAPI(
         "Clinical documentation continuity assistant for synthetic patients. "
         "Not a diagnostic or treatment recommendation system."
     ),
+    lifespan=lifespan,
 )
 
 class StripApiPrefixMiddleware:
@@ -93,3 +107,4 @@ app.include_router(search.router)
 
 if settings.SEED_DEMO_DATA:
     demo.seed_demo_session()
+

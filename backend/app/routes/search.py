@@ -4,9 +4,10 @@ from fastapi import APIRouter, Query
 
 from app.doctor_store import _DOCTORS_STORE
 from app.routes.doctors import visit_day
-from app.routes.followups import _make_item_id, status_of
+from app.routes.followups import _make_item_id, _sync_from_db, status_of
 from app.routes.patients import _PATIENTS_STORE
 from app.routes.visits import _VISITS_STORE
+from app.services.db_service import db_all_visits, db_list_doctors, db_list_patients
 from app.schemas.search import SearchResponse, SearchResult
 
 router = APIRouter(prefix="/search", tags=["Search"])
@@ -68,6 +69,11 @@ async def search(
     limit: int = Query(6, ge=1, le=25, description="Most results per kind"),
 ) -> SearchResponse:
     """Search every record in the session. Each kind is ranked and capped at `limit`."""
+    await _sync_from_db()
+    db_docs = await db_list_doctors()
+    if db_docs is not None:
+        for d in db_docs:
+            _DOCTORS_STORE.setdefault(d.doctor_id, d)
     tokens = _tokens(q)
     found: dict[str, list[tuple[tuple, SearchResult]]] = {kind: [] for kind in GROUP_ORDER}
     all_visits = [v for visits in _VISITS_STORE.values() for v in visits]

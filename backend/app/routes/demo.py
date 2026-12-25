@@ -12,6 +12,7 @@ from app.routes.visits import _VISITS_STORE, _format_visit_memory
 from app.schemas.doctor import DoctorRecord
 from app.schemas.patient import PatientRecord
 from app.schemas.visit import VisitRecord
+from app.services.db_service import db_clear_all, db_seed_all
 from app.services.hindsight_service import HindsightService
 
 router = APIRouter(prefix="/demo", tags=["Demo"])
@@ -405,6 +406,8 @@ async def load_demo_data() -> DemoLoadResponse:
     except Exception:
         hindsight_ok = False
 
+    await db_seed_all(patients, list(_DOCTORS_STORE.values()), visits)
+
     return DemoLoadResponse(
         message=f"Loaded {len(patients)} synthetic patients, {len(visits)} visits and {len(_DOCTORS_STORE)} doctors.",
         patients_loaded=len(patients),
@@ -416,11 +419,21 @@ async def load_demo_data() -> DemoLoadResponse:
 
 @router.post("/reset", response_model=DemoResetResponse)
 async def reset_demo_data() -> DemoResetResponse:
-    """Clear all in-memory session data (Hindsight memories are preserved)."""
+    """Clear all session data and the database (Hindsight memories are preserved)."""
     _PATIENTS_STORE.clear()
     _VISITS_STORE.clear()
     _DOCTORS_STORE.clear()
     _STATUS_OVERRIDES.clear()
+    await db_clear_all()
     return DemoResetResponse(
         message="Session data cleared. Saved patient memory is kept for briefs and chart answers.",
     )
+
+
+async def seed_demo_to_db() -> None:
+    """Seed demo data into Postgres if available. Called from lifespan, not at import time."""
+    seed_demo_session()
+    doctors = list(_DOCTORS_STORE.values())
+    patients = [_PATIENTS_STORE[pid] for pid in sorted(DEMO_PATIENT_IDS) if pid in _PATIENTS_STORE]
+    visits = [v for pid in sorted(DEMO_PATIENT_IDS) for v in _VISITS_STORE.get(pid, [])]
+    await db_seed_all(patients, doctors, visits)

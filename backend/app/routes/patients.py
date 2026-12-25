@@ -15,6 +15,13 @@ from app.schemas.patient import (
     PatientResponse,
     PatientUpdate,
 )
+from app.services.db_service import (
+    db_create_patient,
+    db_get_patient,
+    db_list_patients,
+    db_patient_ids,
+    db_update_patient,
+)
 from app.services.hindsight_service import HindsightService
 
 router = APIRouter(prefix="/patients", tags=["Patients"])
@@ -30,10 +37,11 @@ _NUMBERED_ID_RE = re.compile(r"^P(\d+)$")
 async def _next_patient_id(hindsight: HindsightService) -> str:
     """The next unused ID (P007, P008, ...), one past the highest ever used.
 
-    Hindsight memory outlives this in-memory session, so IDs from earlier sessions are counted
-    too. Gaps are never filled: an ID is never handed out twice.
+    Checks the database, in-memory store and Hindsight memory, so IDs from earlier sessions
+    are counted too. Gaps are never filled: an ID is never handed out twice.
     """
-    used = set(_PATIENTS_STORE) | await hindsight.list_patient_ids_in_memory()
+    db_ids = await db_patient_ids() or set()
+    used = set(_PATIENTS_STORE) | db_ids | await hindsight.list_patient_ids_in_memory()
     highest = max(
         (int(match.group(1)) for pid in used if (match := _NUMBERED_ID_RE.match(pid))),
         default=0,
@@ -108,6 +116,7 @@ async def create_patient(payload: PatientCreate) -> PatientResponse:
             content=_format_patient_memory(record),
         )
         _PATIENTS_STORE[record.patient_id] = record
+        await db_create_patient(record)
 
     return PatientResponse(
         patient=record,
@@ -118,8 +127,14 @@ async def create_patient(payload: PatientCreate) -> PatientResponse:
 
 @router.get("", response_model=PatientListResponse)
 async def list_patients() -> PatientListResponse:
-    """List synthetic patients created during the current session."""
-    patients = list(_PATIENTS_STORE.values())
+    """List synthetic patients. Uses the database when available, otherwise the session store."""
+    db_patients = await db_list_patients()
+    if db_patients is not None:
+        for p in db_patients:
+            _PATIENTS_STORE[p.patient_id] = p
+        patients = db_patients
+    else:
+        patients = list(_PATIENTS_STORE.values())
     return PatientListResponse(patients=patients, count=len(patients))
 
 
@@ -135,9 +150,13 @@ async def get_patient(patient_id: str) -> PatientRecord:
     """Retrieve a synthetic patient profile by patient_id."""
     patient = _PATIENTS_STORE.get(patient_id)
     if patient is None:
+        patient = await db_get_patient(patient_id)
+        if patient is not None:
+            _PATIENTS_STORE[patient_id] = patient
+    if patient is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Synthetic patient '{patient_id}' not found in current session.",
+            detail=f"Synthetic patient '{patient_id}' not found.",
         )
     return patient
 
@@ -147,9 +166,13 @@ async def update_patient(patient_id: str, payload: PatientUpdate) -> PatientResp
     """Update editable fields of a synthetic patient profile."""
     patient = _PATIENTS_STORE.get(patient_id)
     if patient is None:
+        patient = await db_get_patient(patient_id)
+        if patient is not None:
+            _PATIENTS_STORE[patient_id] = patient
+    if patient is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Synthetic patient '{patient_id}' not found in current session.",
+            detail=f"Synthetic patient '{patient_id}' not found.",
         )
 
     updates = payload.model_dump(exclude_none=True)
@@ -167,6 +190,7 @@ async def update_patient(patient_id: str, payload: PatientUpdate) -> PatientResp
 
     updated = patient.model_copy(update=updates)
     _PATIENTS_STORE[patient_id] = updated
+    await db_create_patient(updated)
 
     async with HindsightService() as hindsight:
         retain_result = await hindsight.retain_patient_record(

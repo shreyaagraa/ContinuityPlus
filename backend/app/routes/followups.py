@@ -12,6 +12,12 @@ from app.schemas.followup import (
     FollowUpListResponse,
     FollowUpUpdateRequest,
 )
+from app.services.db_service import (
+    db_all_followup_statuses,
+    db_all_visits,
+    db_list_patients,
+    db_set_followup_status,
+)
 
 router = APIRouter(prefix="/follow-ups", tags=["Follow-ups"])
 
@@ -28,6 +34,21 @@ def _make_item_id(patient_id: str, visit_id: str, description: str) -> str:
 def status_of(patient_id: str, visit_id: str, description: str) -> str:
     """Current status of one documented item; items nobody has updated are pending."""
     return _STATUS_OVERRIDES.get(_make_item_id(patient_id, visit_id, description), "pending")
+
+
+async def _sync_from_db() -> None:
+    """Load visits and follow-up statuses from the database into memory if available."""
+    db_visits = await db_all_visits()
+    if db_visits is not None:
+        for pid, vlist in db_visits.items():
+            _VISITS_STORE[pid] = vlist
+    db_patients = await db_list_patients()
+    if db_patients is not None:
+        for p in db_patients:
+            _PATIENTS_STORE[p.patient_id] = p
+    db_statuses = await db_all_followup_statuses()
+    if db_statuses is not None:
+        _STATUS_OVERRIDES.update(db_statuses)
 
 
 def open_items(visit: VisitRecord) -> list[str]:
@@ -66,6 +87,7 @@ def _collect_follow_ups() -> list[FollowUpItem]:
 @router.get("", response_model=FollowUpListResponse)
 async def list_follow_ups() -> FollowUpListResponse:
     """List all follow-up items across patients."""
+    await _sync_from_db()
     items = _collect_follow_ups()
     return FollowUpListResponse(items=items, count=len(items))
 
@@ -88,5 +110,6 @@ async def update_follow_up(item_id: str, payload: FollowUpUpdateRequest) -> Foll
         )
 
     _STATUS_OVERRIDES[item_id] = payload.status
+    await db_set_followup_status(item_id, payload.status)
     target.status = payload.status
     return target

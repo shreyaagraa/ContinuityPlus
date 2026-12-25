@@ -12,6 +12,7 @@ from app.schemas.visit import (
     VisitRecord,
     VisitResponse,
 )
+from app.services.db_service import db_all_visits, db_create_visit, db_list_visits
 from app.services.hindsight_service import HindsightService
 
 router = APIRouter(prefix="/visits", tags=["Visits"])
@@ -86,6 +87,7 @@ async def create_visit(payload: VisitCreate) -> VisitResponse:
         )
 
     _VISITS_STORE.setdefault(record.patient_id, []).append(record)
+    await db_create_visit(record)
 
     return VisitResponse(
         visit=record,
@@ -97,5 +99,10 @@ async def create_visit(payload: VisitCreate) -> VisitResponse:
 @router.get("/{patient_id}", response_model=VisitListResponse)
 async def list_patient_visits(patient_id: str) -> VisitListResponse:
     """List recorded visits for a single synthetic patient."""
-    visits = _VISITS_STORE.get(patient_id, [])
+    db_visits = await db_list_visits(patient_id)
+    if db_visits is not None:
+        _VISITS_STORE[patient_id] = db_visits
+        visits = db_visits
+    else:
+        visits = _VISITS_STORE.get(patient_id, [])
     return VisitListResponse(patient_id=patient_id, visits=visits, count=len(visits))

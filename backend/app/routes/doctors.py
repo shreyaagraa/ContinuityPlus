@@ -13,6 +13,12 @@ from app.doctor_store import _DOCTORS_STORE
 from app.routes.followups import open_items
 from app.routes.patients import _PATIENTS_STORE
 from app.routes.visits import _VISITS_STORE
+from app.services.db_service import (
+    db_create_doctor,
+    db_get_doctor as db_get_doctor_record,
+    db_list_doctors,
+    db_update_doctor,
+)
 from app.schemas.doctor import (
     DoctorCreate,
     DoctorDetailResponse,
@@ -77,12 +83,17 @@ async def create_doctor(payload: DoctorCreate) -> DoctorResponse:
         created_at=datetime.now(timezone.utc),
     )
     _DOCTORS_STORE[record.doctor_id] = record
+    await db_create_doctor(record)
     return DoctorResponse(doctor=record, message=f"Doctor {record.doctor_id} registered.")
 
 
 @router.get("", response_model=DoctorListResponse)
 async def list_doctors() -> DoctorListResponse:
     """List registered doctors with how many patients and visits each has."""
+    db_docs = await db_list_doctors()
+    if db_docs is not None:
+        for d in db_docs:
+            _DOCTORS_STORE.setdefault(d.doctor_id, d)
     doctors = [_summary(d, _visits_by(d.doctor_id)) for d in _DOCTORS_STORE.values()]
     doctors.sort(key=lambda d: d.doctor_id)
     return DoctorListResponse(doctors=doctors, count=len(doctors))
@@ -92,6 +103,11 @@ async def list_doctors() -> DoctorListResponse:
 async def get_doctor_detail(doctor_id: str) -> DoctorDetailResponse:
     """A doctor's profile, the patients they treated, and the visits they attended."""
     doctor = _DOCTORS_STORE.get(doctor_id)
+    if doctor is None:
+        db_doc = await db_get_doctor_record(doctor_id)
+        if db_doc is not None:
+            _DOCTORS_STORE[doctor_id] = db_doc
+            doctor = db_doc
     if doctor is None:
         raise _not_found(doctor_id)
 
@@ -144,6 +160,11 @@ async def update_doctor(doctor_id: str, payload: DoctorUpdate) -> DoctorResponse
     """Edit a doctor's details. Sending an empty string clears an optional field."""
     doctor = _DOCTORS_STORE.get(doctor_id)
     if doctor is None:
+        db_doc = await db_get_doctor_record(doctor_id)
+        if db_doc is not None:
+            _DOCTORS_STORE[doctor_id] = db_doc
+            doctor = db_doc
+    if doctor is None:
         raise _not_found(doctor_id)
 
     updates = payload.model_dump(exclude_unset=True)
@@ -154,4 +175,5 @@ async def update_doctor(doctor_id: str, payload: DoctorUpdate) -> DoctorResponse
 
     updated = doctor.model_copy(update=cleaned)
     _DOCTORS_STORE[doctor_id] = updated
+    await db_update_doctor(doctor_id, cleaned)
     return DoctorResponse(doctor=updated, message=f"Doctor '{doctor_id}' profile updated.")
